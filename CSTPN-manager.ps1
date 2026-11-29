@@ -40,6 +40,9 @@ $ErrorActionPreference = 'Stop'
 
 $script:Repo = 'luowenjie114514-dotcom/CSTP-Next'
 $script:StaticRel = 'agent/home/extensions/web/static'
+# v0.7 的前端目录（--static-dir 目标），优先用 kit 内自建目录，其次包内静态目录
+$script:V7StaticRel = 'web'
+$script:KitVersion = 'v6'
 $script:IndexRel = "$($script:StaticRel)/index.html"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $script:CacheDir = if ($Source) { $Source } else { Join-Path $script:ScriptDir '_cstpn-cache' }
@@ -58,6 +61,17 @@ $script:Catalog = @(
     @{ Id='SESSION-PLUS'; Branch='test'; Apply=''; Rollback=''; Marker='CSTPN-session-plus.js'; Name='置顶/行内重命名/会话内搜索'; Conflicts=@() }
 )
 
+# v0.7 网页版补丁（装在 <kit>\web，靠 --static-dir 生效）
+$script:V7Catalog = @(
+    @{ Id='V7_EXP';   Name='导出（右键 + 批量面板）';        File='CSTPN-exp-v7.js' },
+    @{ Id='V7_ID';    Name='会话 ID 悬停与复制';             File='CSTPN-id-v7.js' },
+    @{ Id='V7_SRH';   Name='列表搜索';                       File='CSTPN-srh-v7.js' },
+    @{ Id='V7_TAG';   Name='标签分类与筛选';                 File='CSTPN-tag-v7.js' },
+    @{ Id='V7_NAV';   Name='轮次导航条';                     File='CSTPN-nav-v7.js' },
+    @{ Id='V7_TOOLS'; Name='工具调用面板';                   File='CSTPN-tools-v7.js' },
+    @{ Id='V7_FIND';  Name='会话内搜索';                     File='CSTPN-find-v7.js' }
+)
+
 function Write-Head([string]$Text) {
     Write-Host ""
     Write-Host "== $Text ==" -ForegroundColor Cyan
@@ -65,10 +79,39 @@ function Write-Head([string]$Text) {
 
 function Test-Kit([string]$Path) {
     if (-not $Path) { return $false }
-    return (Test-Path -LiteralPath (Join-Path $Path 'agent/home/extensions/oauth/oa.ts') -PathType Leaf)
+    # v0.6.2：agent/home/extensions/oauth/oa.ts
+    if (Test-Path -LiteralPath (Join-Path $Path 'agent/home/extensions/oauth/oa.ts') -PathType Leaf) { return $true }
+    # v0.7：cst-pilot.exe + app/cst-server.exe
+    if ((Test-Path -LiteralPath (Join-Path $Path 'cst-pilot.exe') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $Path 'app/cst-server.exe') -PathType Leaf)) { return $true }
+    return $false
 }
 
 # ---------------------------------------------------------------- 远程清单
+function Get-KitVersion([string]$Kit) {
+    if (-not $Kit) { return 'v6' }
+    if ((Test-Path -LiteralPath (Join-Path $Kit 'cst-pilot.exe') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $Kit 'app/cst-server.exe') -PathType Leaf)) {
+        return 'v7'
+    }
+    return 'v6'
+}
+
+# v0.7 静态目录：<kit>\web（若不存在则创建），补丁装在这里
+function Get-V7StaticDir([string]$Kit) {
+    return (Join-Path $Kit $script:V7StaticRel)
+}
+
+# v0.6.2 静态目录
+function Get-V6StaticDir([string]$Kit) {
+    return (Join-Path $Kit $script:StaticRel)
+}
+
+function Get-StaticDir([string]$Kit) {
+    if ($script:KitVersion -eq 'v7') { return (Get-V7StaticDir $Kit) }
+    return (Get-V6StaticDir $Kit)
+}
+
 function Parse-Catalog([string]$md) {
     if (-not $md) { $script:SyncInfo = '远程不可用，用内置'; return }
     try {
@@ -258,6 +301,13 @@ function Ensure-RemoteFile([string]$relPath, [string]$branch) {
 
 # ---------------------------------------------------------------- 状态
 function Get-State([string]$Kit, $item) {
+    # v0.7：检测静态目录下的补丁 JS
+    if ($script:KitVersion -eq 'v7') {
+        $dir = Get-V7StaticDir $Kit
+        $f = $item.V7File
+        if (-not $f) { return $false }
+        return (Test-Path -LiteralPath (Join-Path $dir $f) -PathType Leaf)
+    }
     if ($item.Id -eq 'WEB_INP_ADD') {
         $fe = Test-Path -LiteralPath (Join-Path $Kit "$($script:StaticRel)/CSTPN-session-import.js") -PathType Leaf
         $apiFile = Join-Path $Kit 'agent/home/extensions/web/server/api.ts'
@@ -271,7 +321,29 @@ function Get-State([string]$Kit, $item) {
     return (Test-Path -LiteralPath (Join-Path $Kit "$($script:StaticRel)/$($item.Marker)") -PathType Leaf)
 }
 
+function Show-V7Status([string]$Kit) {
+    Write-Head "v0.7 网页版补丁（清单：$($script:SyncInfo)）"
+    $dir = Get-V7StaticDir $Kit
+    if (-not (Test-Path -LiteralPath (Join-Path $dir 'index.html') -PathType Leaf)) {
+        Write-Host "  静态目录尚未就绪：$dir" -ForegroundColor Yellow
+        Write-Host "  需先放入前端（index.html + assets/），补丁才有意义。" -ForegroundColor DarkGray
+        Write-Host ""
+    }
+    foreach ($item in $script:V7Catalog) {
+        $installed = Test-Path -LiteralPath (Join-Path $dir $item.File) -PathType Leaf
+        $mark = if ($installed) { '[已启用]' } else { '[  无  ]' }
+        $color = if ($installed) { 'Green' } else { 'DarkGray' }
+        Write-Host "  $mark [web] $($item.Id.PadRight(9)) $($item.Name)" -ForegroundColor $color
+    }
+    $n = 0
+    if (Test-Path -LiteralPath $dir) { $n = (Get-ChildItem $dir -Filter 'CSTPN-*-v7.js' -ErrorAction SilentlyContinue).Count }
+    Write-Host ""
+    Write-Host "  （$dir 下 CSTPN-*-v7.js 共 $n 个）" -ForegroundColor DarkGray
+    Write-Host ""
+}
+
 function Show-Status([string]$Kit) {
+    if ($script:KitVersion -eq 'v7') { Show-V7Status $Kit; return }
     Write-Head "当前状态（清单：$($script:SyncInfo)）"
     foreach ($item in $script:Catalog) {
         $installed = Get-State $Kit $item
@@ -347,6 +419,85 @@ function Set-TestPatch([string]$Kit, [string]$Name, [switch]$Remove) {
     Write-Host "    已安装 $Name" -ForegroundColor Green
 }
 
+# ---------------------------------------------------------------- v0.7 补丁操作
+function Get-V7IndexPath([string]$Kit) {
+    return (Join-Path (Get-V7StaticDir $Kit) 'index.html')
+}
+
+function Set-V7IndexTag([string]$Kit, [string]$file, [switch]$Remove) {
+    $index = Get-V7IndexPath $Kit
+    if (-not (Test-Path -LiteralPath $index -PathType Leaf)) { return $false }
+
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $bytes = [System.IO.File]::ReadAllBytes($index)
+    $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+    $html = [System.IO.File]::ReadAllText($index, $enc)
+
+    $tag = "<script type=`"module`" src=`"/$file`"></script>"
+    if ($Remove) {
+        if (-not $html.Contains($tag)) { return $false }
+        $html = $html.Replace($tag, '')
+    } else {
+        if ($html.Contains($tag)) { return $false }
+        $pos = $html.IndexOf('</head>')
+        if ($pos -lt 0) { return $false }
+        $html = $html.Substring(0, $pos) + $tag + $html.Substring($pos)
+    }
+
+    $out = $enc.GetBytes($html)
+    if ($hasBom) { $out = [byte[]](0xEF, 0xBB, 0xBF) + $out }
+    [System.IO.File]::WriteAllBytes($index, $out)
+    return $true
+}
+
+function Enable-V7Patch([string]$Kit, $item) {
+    $dir = Get-V7StaticDir $Kit
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+
+    $candidates = @(
+        (Join-Path $script:CacheDir $item.File),
+        (Join-Path $script:ScriptDir $item.File),
+        (Join-Path $script:ScriptDir (Join-Path '_v07' $item.File))
+    )
+    $src = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+
+    if (-not $src) {
+        $sub = @{
+            'CSTPN-exp-v7.js'   = 'WEB_EXP'
+            'CSTPN-id-v7.js'    = 'WEB_ID'
+            'CSTPN-srh-v7.js'   = 'WEB_SRH'
+            'CSTPN-tag-v7.js'   = 'WEB_TAG'
+            'CSTPN-nav-v7.js'   = 'WEB_NAV'
+            'CSTPN-tools-v7.js' = 'WEB_TOOLS'
+            'CSTPN-find-v7.js'  = 'WEB_FIND'
+        }[$item.File]
+        if ($sub) { $src = Ensure-RemoteFile "$sub/$($item.File)" 'v7' }
+    }
+
+    if (-not $src) { throw "找不到 $($item.File)（本地缓存与远程均不可用）" }
+
+    Copy-Item -LiteralPath $src -Destination (Join-Path $dir $item.File) -Force
+    Write-Host "    已安装 $($item.File)" -ForegroundColor Green
+
+    if (Set-V7IndexTag $Kit $item.File) {
+        Write-Host "    已注入 script 引用" -ForegroundColor Green
+    } else {
+        Write-Host "    index.html 缺失或引用已存在，跳过注入" -ForegroundColor Yellow
+    }
+}
+
+function Disable-V7Patch([string]$Kit, $item) {
+    $dir = Get-V7StaticDir $Kit
+    $dst = Join-Path $dir $item.File
+    if (Test-Path -LiteralPath $dst) {
+        Remove-Item -LiteralPath $dst -Force
+        Write-Host "    已删除 $($item.File)" -ForegroundColor Green
+    }
+    if (Set-V7IndexTag $Kit $item.File -Remove) {
+        Write-Host "    已移除 script 引用" -ForegroundColor Green
+    }
+}
+
 function Enable-Patch([string]$Kit, $item) {
     foreach ($cid in $item.Conflicts) {
         $other = $script:Catalog | Where-Object { $_.Id -eq $cid } | Select-Object -First 1
@@ -394,7 +545,43 @@ function Disable-Patch([string]$Kit, $item) {
 }
 
 # ---------------------------------------------------------------- 菜单
+function Show-V7Menu([string]$Kit) {
+    while ($true) {
+        Show-Status $Kit
+        Write-Host ""
+        Write-Host "  ── 操作说明 ──────────────────────────────────" -ForegroundColor DarkGray
+        Write-Host "  安装补丁    输入补丁 ID（如 V7_TAG）" -ForegroundColor Gray
+        Write-Host "  卸载补丁    ID 前加减号（如 -V7_TAG）" -ForegroundColor Gray
+        Write-Host "  r 重新同步清单 / q 退出" -ForegroundColor Gray
+        Write-Host ""
+        Write-Host "  提示：补丁目录为 $(Get-V7StaticDir $Kit)" -ForegroundColor DarkGray
+        Write-Host "        cst-server 需带 --static-dir 指向它才生效" -ForegroundColor DarkGray
+        Write-Host ""
+        $choice = (Read-Host "  输入 > ").Trim()
+        if (-not $choice) { continue }
+        if ($choice -eq 'q') { break }
+        if ($choice -eq 'r') { $script:NoSync = $false; Sync-Catalog; continue }
+
+        $isRollback = $choice.StartsWith('-')
+        $id = if ($isRollback) { $choice.Substring(1) } else { $choice }
+        $item = $script:V7Catalog | Where-Object { $_.Id -ieq $id } | Select-Object -First 1
+        if (-not $item) {
+            $item = $script:V7Catalog | Where-Object { $_.Id -like "*$id*" } | Select-Object -First 1
+        }
+        if (-not $item) { Write-Host "  未知补丁：$id" -ForegroundColor Red; continue }
+
+        $action = if ($isRollback) { '卸载' } else { '安装' }
+        Write-Head "$action $($item.Id)  $($item.Name)"
+        try {
+            if ($isRollback) { Disable-V7Patch $Kit $item } else { Enable-V7Patch $Kit $item }
+        } catch {
+            Write-Host "  操作失败：$($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+}
+
 function Show-Menu([string]$Kit) {
+    if ($script:KitVersion -eq 'v7') { Show-V7Menu $Kit; return }
     while ($true) {
         Show-Status $Kit
         Write-Host ""
@@ -430,6 +617,17 @@ function Show-Menu([string]$Kit) {
 }
 
 # ---------------------------------------------------------------- 入口
+# 解析目标目录并判定版本
+$Target = Resolve-Target
+if (-not (Test-Kit $Target)) {
+    Write-Host "所选目录不像 cst-pilot：$Target" -ForegroundColor Red
+    Write-Host "  v0.6.2 需含 agent/home/extensions/oauth/oa.ts" -ForegroundColor Red
+    Write-Host "  v0.7   需含 cst-pilot.exe 与 app/cst-server.exe" -ForegroundColor Red
+    exit 1
+}
+$Target = (Resolve-Path -LiteralPath $Target).Path
+$script:KitVersion = Get-KitVersion $Target
+
 # ---------------------------------------------------------------- 联网更新清单（优先）
 # 启动即请求 GitHub，不留本地 CATALOG 副本，避免读到旧数据。
 # 用 HttpWebRequest 异步发起，动画播放期间完成，不阻塞也不易超时。
@@ -472,6 +670,16 @@ Start-Sleep -Milliseconds 700
 
 Write-Host ""
 Write-Host "CSTPN 补丁管理器" -ForegroundColor Cyan
+Write-Host "目标   $Target"
+$verText = if ($script:KitVersion -eq 'v7') { 'v0.7（原生桌面端 + Web）' } else { 'v0.6.2（Web 端）' }
+Write-Host "版本   $verText" -ForegroundColor Gray
+if ($script:KitVersion -eq 'v7') {
+    Write-Host "静态   $(Get-V7StaticDir $Target)" -ForegroundColor Gray
+    Write-Host "       补丁需 cst-server --static-dir 指向该目录才生效" -ForegroundColor DarkGray
+} else {
+    Write-Host "静态   $(Get-V6StaticDir $Target)" -ForegroundColor Gray
+}
+if (-not (Test-Path $script:CacheDir)) { New-Item -ItemType Directory -Path $script:CacheDir -Force | Out-Null }
 
 # ---------------------------------------------------------------- 接收联网清单
 Write-Host -NoNewline "同步清单… "
