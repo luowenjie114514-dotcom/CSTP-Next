@@ -22,6 +22,18 @@ $script:TrueColorReady = $null
 function Enable-VirtualTerminal {
     if ($null -ne $script:TrueColorReady) { return $script:TrueColorReady }
 
+    # 0) 输出被重定向（管道/文件/IDE 捕获）时不发 ANSI，改走 16 色降级，
+    #    否则转义码会以字面量形式污染日志。
+    try {
+        if ([Console]::IsOutputRedirected) {
+            $script:TrueColorReady = $false
+            return $false
+        }
+    } catch {
+        $script:TrueColorReady = $false
+        return $false
+    }
+
     # 1) PowerShell 官方能力标志：最可靠，Windows Terminal / 新版 conhost 均为 true
     try {
         if ($Host.UI.SupportsVirtualTerminal) {
