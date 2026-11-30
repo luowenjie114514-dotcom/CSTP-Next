@@ -69,8 +69,14 @@ $script:V7Catalog = @(
     @{ Id='V7_TAG';   Name='标签分类与筛选';                 File='CSTPN-tag-v7.js' },
     @{ Id='V7_NAV';   Name='轮次导航条';                     File='CSTPN-nav-v7.js' },
     @{ Id='V7_TOOLS'; Name='工具调用面板';                   File='CSTPN-tools-v7.js' },
-    @{ Id='V7_FIND';  Name='会话内搜索';                     File='CSTPN-find-v7.js' }
-    @{ Id='V7_OTP';   Name='六位验证码登录';                   File='CSTPN-otp-v7.js' }
+    @{ Id='V7_FIND';  Name='会话内搜索';                     File='CSTPN-find-v7.js' },
+    @{ Id='V7_OTP';   Name='打开 CSTOA 授权页登录（Next）';    File='CSTPN-otp-v7.js' }
+)
+
+# v0.7 桌面端补丁（替换已编译的 exe；大幅修改，来源 add 分支）
+# 状态检测靠 exe 大小：补丁版 cst-pilot.exe > 80MB，原版约 42MB。
+$script:AppCatalog = @(
+    @{ Id='APP_OTP'; Branch='add'; Name='登录页六位验证码入口 + CSTOA 授权页'; Exe='cst-pilot.exe'; MinSize=80MB; Marker='APP_OTP/CSTPN-otp.patch' }
 )
 
 function Write-Head([string]$Text) {
@@ -322,6 +328,59 @@ function Get-State([string]$Kit, $item) {
     return (Test-Path -LiteralPath (Join-Path $Kit "$($script:StaticRel)/$($item.Marker)") -PathType Leaf)
 }
 
+# ---------------------------------------------------------------- APP 补丁（exe 替换）
+function Get-AppPatchState([string]$Kit, $item) {
+    $exe = Join-Path $Kit $item.Exe
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return $false }
+    return ((Get-Item -LiteralPath $exe).Length -ge $item.MinSize)
+}
+
+function Get-AppBackupDir([string]$Kit) {
+    return (Join-Path $Kit '_CSTPN-original-backup')
+}
+
+function Enable-AppPatch([string]$Kit, $item) {
+    $exe = Join-Path $Kit $item.Exe
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "缺少 $($item.Exe)" }
+
+    # 补丁源：脚本目录 / 缓存 / 构建目录
+    $candidates = @(
+        (Join-Path $script:ScriptDir $item.Exe),
+        (Join-Path $script:CacheDir $item.Exe),
+        ('C:\Users\ANWEN\Documents\deepseek-harness\default-workspace\_build\src\target\x86_64-pc-windows-gnu\debug\' + $item.Exe)
+    )
+    if ($script:Source) { $candidates += (Join-Path $script:Source $item.Exe) }
+    $src = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $src) { throw "找不到补丁版 $($item.Exe)（请先构建或放到脚本目录）" }
+
+    # 备份原版（只备份一次）
+    $bak = Get-AppBackupDir $Kit
+    $bakExe = Join-Path $bak $item.Exe
+    if (-not (Test-Path -LiteralPath $bakExe -PathType Leaf)) {
+        New-Item -ItemType Directory -Path $bak -Force | Out-Null
+        Copy-Item -LiteralPath $exe -Destination $bakExe -Force
+        Write-Host "    已备份原版 $($item.Exe)" -ForegroundColor Green
+    } else {
+        Write-Host "    原版备份已存在，跳过" -ForegroundColor DarkGray
+    }
+
+    Copy-Item -LiteralPath $src -Destination $exe -Force
+    Write-Host "    已安装补丁版 $($item.Exe)（$([math]::Round((Get-Item $exe).Length/1MB)) MB）" -ForegroundColor Green
+    Write-Host "    ⚠️ APP 补丁是编译进 exe 的，需重启桌面端生效" -ForegroundColor Yellow
+}
+
+function Disable-AppPatch([string]$Kit, $item) {
+    $exe = Join-Path $Kit $item.Exe
+    $bak = Join-Path (Get-AppBackupDir $Kit) $item.Exe
+    if (-not (Test-Path -LiteralPath $bak -PathType Leaf)) {
+        Write-Host "    未找到原版备份：$bak" -ForegroundColor Yellow
+        return
+    }
+    Copy-Item -LiteralPath $bak -Destination $exe -Force
+    Write-Host "    已还原原版 $($item.Exe)（$([math]::Round((Get-Item $exe).Length/1MB)) MB）" -ForegroundColor Green
+    Write-Host "    需重启桌面端生效" -ForegroundColor DarkGray
+}
+
 function Show-V7Status([string]$Kit) {
     Write-Head "v0.7 网页版补丁（清单：$($script:SyncInfo)）"
     $dir = Get-V7StaticDir $Kit
@@ -340,6 +399,18 @@ function Show-V7Status([string]$Kit) {
     if (Test-Path -LiteralPath $dir) { $n = (Get-ChildItem $dir -Filter 'CSTPN-*-v7.js' -ErrorAction SilentlyContinue).Count }
     Write-Host ""
     Write-Host "  （$dir 下 CSTPN-*-v7.js 共 $n 个）" -ForegroundColor DarkGray
+    Write-Host ""
+
+    # APP 端（exe 替换）
+    Write-Head "v0.7 桌面端补丁（app）"
+    foreach ($item in $script:AppCatalog) {
+        $installed = Get-AppPatchState $Kit $item
+        $mark = if ($installed) { '[已启用]' } else { '[  无  ]' }
+        $color = if ($installed) { 'Green' } else { 'DarkGray' }
+        $tag = "[$($item.Branch)]".PadRight(7)
+        Write-Host "  $mark $tag $($item.Id.PadRight(9)) $($item.Name)" -ForegroundColor $color
+    }
+    Write-Host "  （APP 补丁替换 exe，重启桌面端生效；卸载会还原原版备份）" -ForegroundColor DarkGray
     Write-Host ""
 }
 
@@ -551,8 +622,8 @@ function Show-V7Menu([string]$Kit) {
         Show-Status $Kit
         Write-Host ""
         Write-Host "  ── 操作说明 ──────────────────────────────────" -ForegroundColor DarkGray
-        Write-Host "  安装补丁    输入补丁 ID（如 V7_TAG）" -ForegroundColor Gray
-        Write-Host "  卸载补丁    ID 前加减号（如 -V7_TAG）" -ForegroundColor Gray
+        Write-Host "  安装补丁    输入补丁 ID（如 V7_TAG / APP_OTP）" -ForegroundColor Gray
+        Write-Host "  卸载补丁    ID 前加减号（如 -V7_TAG / -APP_OTP）" -ForegroundColor Gray
         Write-Host "  r 重新同步清单 / q 退出" -ForegroundColor Gray
         Write-Host ""
         Write-Host "  提示：补丁目录为 $(Get-V7StaticDir $Kit)" -ForegroundColor DarkGray
@@ -566,15 +637,28 @@ function Show-V7Menu([string]$Kit) {
         $isRollback = $choice.StartsWith('-')
         $id = if ($isRollback) { $choice.Substring(1) } else { $choice }
         $item = $script:V7Catalog | Where-Object { $_.Id -ieq $id } | Select-Object -First 1
+        $isApp = $false
+        if (-not $item) {
+            $item = $script:AppCatalog | Where-Object { $_.Id -ieq $id } | Select-Object -First 1
+            $isApp = [bool]$item
+        }
         if (-not $item) {
             $item = $script:V7Catalog | Where-Object { $_.Id -like "*$id*" } | Select-Object -First 1
+        }
+        if (-not $item) {
+            $item = $script:AppCatalog | Where-Object { $_.Id -like "*$id*" } | Select-Object -First 1
+            $isApp = [bool]$item
         }
         if (-not $item) { Write-Host "  未知补丁：$id" -ForegroundColor Red; continue }
 
         $action = if ($isRollback) { '卸载' } else { '安装' }
         Write-Head "$action $($item.Id)  $($item.Name)"
         try {
-            if ($isRollback) { Disable-V7Patch $Kit $item } else { Enable-V7Patch $Kit $item }
+            if ($isApp) {
+                if ($isRollback) { Disable-AppPatch $Kit $item } else { Enable-AppPatch $Kit $item }
+            } else {
+                if ($isRollback) { Disable-V7Patch $Kit $item } else { Enable-V7Patch $Kit $item }
+            }
         } catch {
             Write-Host "  操作失败：$($_.Exception.Message)" -ForegroundColor Red
         }
