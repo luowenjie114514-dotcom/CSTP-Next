@@ -1,42 +1,32 @@
 # WEB_EXP
 
-会话导出（Web 端）。
+会话导出（右键 + 导出页接管）（v0.7 网页版补丁）。
 
-## 功能
+## 依赖的 DOM 锚点
 
-右键会话 →「导出（CSTP Next）」：
+- `.session-menu（右键菜单）`
+- `button.export-generate（导出页按钮）`
 
-| 模式 | 行为 |
-| --- | --- |
-| 单选 | 进入 `/s/<id>/export` 导出选项页 |
-| 多选 | 多文件导出，每个会话各一个文件 |
+## 安装
 
-导出选项页：
-
-- 格式：PNG 图片 / 离线 HTML / JSON 数据
-- 主题：日间 / 夜间
-- 包含思考过程、包含工具调用结果
-
-所有格式走浏览器下载，保存位置自选。
-
-## 文件
-
-| 文件 | 作用 |
-| --- | --- |
-| `CSTPN-apply-export.ps1` | 安装 |
-| `CSTPN-rollback-export.ps1` | 一键撤回 |
-| `CSTPN-session-export.js` | 前端脚本 |
-
-## 用法
+随 `CSTPN-v7-apply.ps1` 一并安装（推荐），或手动：
 
 ```powershell
-.\CSTPN-apply-export.ps1    -Target 'C:\path\to\cst-pilot' -DryRun   # 预演
-.\CSTPN-apply-export.ps1    -Target 'C:\path\to\cst-pilot'           # 安装
-.\CSTPN-rollback-export.ps1 -Target 'C:\path\to\cst-pilot'           # 回滚
+Copy-Item .\CSTPN-exp-v7.js 'C:\path\to\static\'
 ```
 
-`.js` 需与 `.ps1` 放同一目录，或用 `-Source` 指定。
+再在静态目录的 `index.html` 的 `</head>` 前追加：
 
-## 说明
+```html
+<script type="module" src="/CSTPN-exp-v7.js"></script>
+```
 
-替代后端自带导出（其依赖本机 Edge 渲染且保存目录固定不可选），改为纯前端渲染与下载。
+## 生效条件
+
+cst-server 必须以 `--static-dir` 指向该静态目录：
+
+```
+cst-server.exe --static-dir "C:\path\to\static"
+```
+
+桌面端直接启动的 Web 界面不带该参数，补丁不会生效。

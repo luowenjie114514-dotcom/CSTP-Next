@@ -1,30 +1,32 @@
 # WEB_ID
 
-会话 ID 显示与复制（Web 端）。
+会话 ID 悬停显示与右键复制（v0.7 网页版补丁）。
 
-## 功能
+## 依赖的 DOM 锚点
 
-| 交互 | 行为 |
-| --- | --- |
-| 悬停会话行 | 浮层显示 `sessionID`（`title` 属性同步兜底） |
-| 右键 →「复制会话 ID」 | 多选时复制全部已选，每行一个 |
+- `.sidebar-session[data-session-id]`
+- `.session-menu`
 
-菜单顺序：`重命名 | 管理 | 复制会话 ID | ─── | 删除`
+## 安装
 
-## 文件
-
-| 文件 | 作用 |
-| --- | --- |
-| `CSTPN-apply-idimp.ps1` | 安装（同时装 WEB_ID 与 WEB_INP） |
-| `CSTPN-rollback-idimp.ps1` | 一键撤回 |
-| `CSTPN-session-id.js` | 前端脚本 |
-
-## 用法
+随 `CSTPN-v7-apply.ps1` 一并安装（推荐），或手动：
 
 ```powershell
-.\CSTPN-apply-idimp.ps1    -Target 'C:\path\to\cst-pilot' -DryRun   # 预演
-.\CSTPN-apply-idimp.ps1    -Target 'C:\path\to\cst-pilot'           # 安装
-.\CSTPN-rollback-idimp.ps1 -Target 'C:\path\to\cst-pilot'           # 回滚
+Copy-Item .\CSTPN-id-v7.js 'C:\path\to\static\'
 ```
 
-`.js` 需与 `.ps1` 放同一目录，或用 `-Source` 指定。
+再在静态目录的 `index.html` 的 `</head>` 前追加：
+
+```html
+<script type="module" src="/CSTPN-id-v7.js"></script>
+```
+
+## 生效条件
+
+cst-server 必须以 `--static-dir` 指向该静态目录：
+
+```
+cst-server.exe --static-dir "C:\path\to\static"
+```
+
+桌面端直接启动的 Web 界面不带该参数，补丁不会生效。
