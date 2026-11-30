@@ -70,6 +70,7 @@ $script:V7Catalog = @(
     @{ Id='V7_NAV';   Name='轮次导航条';                     File='CSTPN-nav-v7.js' },
     @{ Id='V7_TOOLS'; Name='工具调用面板';                   File='CSTPN-tools-v7.js' },
     @{ Id='V7_FIND';  Name='会话内搜索';                     File='CSTPN-find-v7.js' }
+    @{ Id='V7_OTP';   Name='六位验证码登录';                   File='CSTPN-otp-v7.js' }
 )
 
 function Write-Head([string]$Text) {

@@ -1,31 +1,44 @@
 # WEB_OTP
 
-登录相关增强（Web 端）。
+登录页「使用六位验证码」入口（v0.7 网页版）。
 
-## 补丁
+## 功能
 
-| 补丁 | 功能 | 安装 | 回滚 |
-| --- | --- | --- | --- |
-| 动态码登录入口 | CSTOA 扫码卡片下方新增「使用动态码登录（CSTP Next）」，在新标签页打开官方授权页 | `CSTPN-apply-otp.ps1` | `CSTPN-rollback-otp.ps1` |
-| 账户页 OA 登录文案 | 「重新扫码登录」/「扫码登录」→「OA登录」（`APIKEY 登录`、`退出 CSTOA` 不变） | `CSTPN-apply-oa-login-text.ps1` / `.cmd` | `CSTPN-rollback-oa-login-text.ps1` / `.cmd` |
+登录方式选择页，「使用 CSTOA 扫码登录」下方新增按钮「使用六位验证码」。
+点击弹出六位码，可点击复制，并提供「打开授权页面」直达链接。
 
-## 用法
+## 为什么需要前端兜底
 
-```powershell
-.\CSTPN-apply-otp.ps1      -Target 'C:\path\to\cst-pilot' -DryRun   # 预演
-.\CSTPN-apply-otp.ps1      -Target 'C:\path\to\cst-pilot'           # 安装
-.\CSTPN-rollback-otp.ps1   -Target 'C:\path\to\cst-pilot'           # 回滚
+CSTOA 走 RFC 8628 设备码流程，后端拿到：
+
+```json
+{
+  "user_code": "399378",
+  "verification_uri": "https://www.cstoa.top/#/oauth/device",
+  "verification_uri_complete": "https://www.cstoa.top/#/oauth/device?code=399378"
+}
 ```
 
-```bat
-CSTPN-apply-oa-login-text.cmd -DryRun    rem 预演
-CSTPN-apply-oa-login-text.cmd            rem 安装
-CSTPN-rollback-oa-login-text.cmd         rem 回滚
+但 v0.7 的 `crates/cst-kit/src/auth/oa.rs:169` 把传给 GUI 的 user_code 写死为空串：
+
+```rust
+user_code: String::new(),
 ```
 
-`.js` 需与 `.ps1` 放同一目录，或用 `-Source` 指定。
+于是前端 `oauth-panel` 的「授权码：」后面永远是空的。
 
-## 说明
+本补丁从页面已渲染的授权链接里提取 `code=XXXXXX`（六位），
+不发起任何新请求，也不拦截登录流程。
 
-动态码入口的授权地址来自 `GET /api/auth/cstoa/oauth/status`（服务端下发），即 CSTOA 官方授权页。
-两个补丁互相独立，可单独安装/回滚。
+## 安装
+
+随 `CSTPN-v7-apply.ps1` 安装，或手动拷入静态目录并注入：
+
+```html
+<script type="module" src="/CSTPN-otp-v7.js"></script>
+```
+
+## 生效条件
+
+`cst-server` 需带 `--static-dir` 指向静态目录。
+桌面端可用 `CSTPN-desktop.cmd` 启动。
