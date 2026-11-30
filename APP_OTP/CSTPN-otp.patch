@@ -1,5 +1,5 @@
 --- C:/tc/login_view.rs.bak	2026-11-30 15:59:11.562950700 +0800
-+++ crates/cst-desktop/src/auth/login_view.rs	2026-11-30 16:03:11.385642000 +0800
++++ crates/cst-desktop/src/auth/login_view.rs	2026-11-30 19:45:40.872830600 +0800
 @@ -1,3 +33,8 @@
      CstoaQr,
      ApiKey,
@@ -94,23 +94,10 @@
                                  match encode_qr_matrix_offline(&parsed.verification_uri_complete) {
                                      Ok(matrix) => this.qr_matrix = Some(matrix),
                                      Err(err) => this.qr_error = Some(err.into()),
-@@ -1253,6 +1270,142 @@
-                             .id("cstoa-qr-refresh-btn")
-                             .test_support()
-                             .a11y_button("cstoa-qr-refresh-btn", "刷新二维码")
-+                            .h(height::INLINE)
-+                            .px(space::XS)
-+                            .rounded(radius::CONTROL)
-+                            .text_color(palette.accent_ink)
-+                            .flex()
-+                            .items_center()
-+                            .gap(space::TIGHT)
-+                            .hover(|s| s.bg(palette.bg_item_hover))
-+                            .on_click(cx.listener(|this, _, _, cx| {
-+                                if !this.qr_loading {
-+                                    this.refresh_cstoa_qr_flow(cx);
-+                                    cx.notify();
-+                                }
+@@ -1266,6 +1283,141 @@
+                                     this.refresh_cstoa_qr_flow(cx);
+                                     cx.notify();
+                                 }
 +                            }))
 +                            .child(
 +                                Icon::new(IconName::RefreshCw)
@@ -234,10 +221,22 @@
 +                            .id("cstpn-otp-refresh-btn")
 +                            .test_support()
 +                            .a11y_button("cstpn-otp-refresh-btn", "刷新验证码")
-                             .h(height::INLINE)
-                             .px(space::XS)
-                             .rounded(radius::CONTROL)
-@@ -1275,6 +1428,34 @@
++                            .h(height::INLINE)
++                            .px(space::XS)
++                            .rounded(radius::CONTROL)
++                            .text_color(palette.accent_ink)
++                            .flex()
++                            .items_center()
++                            .gap(space::TIGHT)
++                            .hover(|s| s.bg(palette.bg_item_hover))
++                            .on_click(cx.listener(|this, _, _, cx| {
++                                // 刷新总是强制重启 device flow，不能被加载中状态吞掉。
++                                this.refresh_cstoa_qr_flow(cx);
++                                cx.notify();
+                             }))
+                             .child(
+                                 Icon::new(IconName::RefreshCw)
+@@ -1275,6 +1427,34 @@
                              .child(cjk_inline_label("刷新")),
                      ),
              )
@@ -272,7 +271,7 @@
      }
  }
  
-@@ -1323,6 +1504,9 @@
+@@ -1323,6 +1503,9 @@
          let tab_content = match self.tab {
              LoginMethodTab::CstoaQr => self
                  .render_cstoa_qr_pane(mono_family, &palette, cx)
@@ -282,7 +281,7 @@
                  .into_any_element(),
              LoginMethodTab::OAuth => {
                  let mut col = div().w_full().flex().flex_col().gap(space::SM);
-@@ -2070,7 +2254,52 @@
+@@ -2070,7 +2253,52 @@
              }
          };
  
@@ -336,7 +335,7 @@
          let mode_footer = div()
              .w_full()
              .pt(space::SM)
-@@ -2080,52 +2309,7 @@
+@@ -2080,52 +2308,7 @@
              .items_center()
              .justify_between()
              .gap(space::XS)
@@ -390,7 +389,7 @@
              .child(login_compact_switch_btn(
                  "login-goto-custom-gateway-btn",
                  "自定义网关",
-@@ -2179,6 +2363,7 @@
+@@ -2179,6 +2362,7 @@
                                          LoginMethodTab::CstoaQr => "CSTOA 扫码登录",
                                          LoginMethodTab::ApiKey => "APIKEY 凭据登录",
                                          LoginMethodTab::OAuth => "OAuth 授权登录",
@@ -398,7 +397,7 @@
                                      })),
                              )
                              .child(
-@@ -2192,6 +2377,9 @@
+@@ -2192,6 +2376,9 @@
                                              "各服务凭据独立保存，就绪即可开始诊断"
                                          }
                                          LoginMethodTab::OAuth => "在系统浏览器中完成第三方账号授权",
@@ -408,7 +407,7 @@
                                      }),
                              ),
                      )
-@@ -2220,6 +2408,33 @@
+@@ -2220,6 +2407,33 @@
              .flex_row()
              .child(left_canvas)
              .child(right_viewport)
