@@ -1,0 +1,443 @@
+--- C:/tc/login_view.rs.bak	2026-11-30 15:59:11.562950700 +0800
++++ crates/cst-desktop/src/auth/login_view.rs	2026-11-30 16:03:11.385642000 +0800
+@@ -1,3 +33,8 @@
+     CstoaQr,
+     ApiKey,
+     OAuth,
++    /// CSTOA 六位验证码登录（与扫码共用 device flow，展示 user_code 而非二维码）。
++    Otp,
+@@ -62,6 +64,10 @@
+     oauth_flow_id: Option<String>,
+     oauth_auth_url: Option<String>,
+     oauth_user_code: Option<SharedString>,
++    /// CSTOA device flow 下发的六位验证码，从 verification_uri_complete 的 code= 参数提取。
++    otp_code: Option<SharedString>,
++    /// CSTOA device flow 下发的授权页地址。
++    otp_auth_url: Option<String>,
+     oauth_prompt_id: Option<String>,
+     oauth_prompt_label: Option<SharedString>,
+     oauth_prompt_secret: bool,
+@@ -170,6 +176,8 @@
+             oauth_flow_id: None,
+             oauth_auth_url: None,
+             oauth_user_code: None,
++            otp_code: None,
++            otp_auth_url: None,
+             oauth_prompt_id: None,
+             oauth_prompt_label: None,
+             oauth_prompt_secret: false,
+@@ -208,7 +216,7 @@
+             self.enter_dx = px(0.0);
+             self.enter_dy = px(0.0);
+             self.set_tab_inner(LoginMethodTab::CstoaQr, false, cx);
+-        } else if self.tab == LoginMethodTab::CstoaQr {
++        } else if matches!(self.tab, LoginMethodTab::CstoaQr | LoginMethodTab::Otp) {
+             self.start_cstoa_qr_flow(cx);
+         }
+         cx.notify();
+@@ -227,8 +235,9 @@
+         if animate_slide && self.tab != tab {
+             let tab_order = |t: LoginMethodTab| match t {
+                 LoginMethodTab::CstoaQr => 0,
+-                LoginMethodTab::ApiKey => 1,
+-                LoginMethodTab::OAuth => 2,
++                LoginMethodTab::Otp => 1,
++                LoginMethodTab::ApiKey => 2,
++                LoginMethodTab::OAuth => 3,
+             };
+             let dir = if tab_order(tab) >= tab_order(self.tab) {
+                 1.0
+@@ -258,6 +267,8 @@
+         self.oauth_flow_id = None;
+         self.oauth_auth_url = None;
+         self.oauth_user_code = None;
++        self.otp_code = None;
++        self.otp_auth_url = None;
+         self.oauth_prompt_id = None;
+         self.oauth_prompt_label = None;
+         self.oauth_prompt_secret = false;
+@@ -301,7 +312,7 @@
+             });
+         })
+         .detach();
+-        if self.active && tab == LoginMethodTab::CstoaQr {
++        if self.active && matches!(tab, LoginMethodTab::CstoaQr | LoginMethodTab::Otp) {
+             self.start_cstoa_qr_flow(cx);
+         }
+         cx.notify();
+@@ -380,6 +391,8 @@
+         self.qr_error = None;
+         self.qr_expires_at_ms = 0;
+         self.qr_loading = false;
++        self.otp_code = None;
++        self.otp_auth_url = None;
+         cx.notify();
+     }
+ 
+@@ -390,7 +403,7 @@
+ 
+     pub fn start_cstoa_qr_flow(&mut self, cx: &mut Context<Self>) {
+         if !self.active
+-            || self.tab != LoginMethodTab::CstoaQr
++            || !matches!(self.tab, LoginMethodTab::CstoaQr | LoginMethodTab::Otp)
+             || self.qr_running
+             || self.qr_matrix.is_some()
+             || self.qr_error.is_some()
+@@ -434,6 +447,10 @@
+                             Some(parsed) if flow_id.is_some() => {
+                                 this.active_qr_flow_id = flow_id.clone();
+                                 this.qr_expires_at_ms = parsed.expires_at_ms;
++                                // OTP 与扫码共用 device flow，从授权链接提取六位验证码。
++                                this.otp_auth_url = Some(parsed.verification_uri_complete.clone());
++                                this.otp_code = extract_otp_code(&parsed.verification_uri_complete)
++                                    .map(|code| SharedString::from(code));
+                                 match encode_qr_matrix_offline(&parsed.verification_uri_complete) {
+                                     Ok(matrix) => this.qr_matrix = Some(matrix),
+                                     Err(err) => this.qr_error = Some(err.into()),
+@@ -1253,6 +1270,142 @@
+                             .id("cstoa-qr-refresh-btn")
+                             .test_support()
+                             .a11y_button("cstoa-qr-refresh-btn", "刷新二维码")
++                            .h(height::INLINE)
++                            .px(space::XS)
++                            .rounded(radius::CONTROL)
++                            .text_color(palette.accent_ink)
++                            .flex()
++                            .items_center()
++                            .gap(space::TIGHT)
++                            .hover(|s| s.bg(palette.bg_item_hover))
++                            .on_click(cx.listener(|this, _, _, cx| {
++                                if !this.qr_loading {
++                                    this.refresh_cstoa_qr_flow(cx);
++                                    cx.notify();
++                                }
++                            }))
++                            .child(
++                                Icon::new(IconName::RefreshCw)
++                                    .size(px(12.0))
++                                    .text_color(palette.accent_ink),
++                            )
++                            .child(cjk_inline_label("刷新")),
++                    ),
++            )
++    }
++}
++
++/// CSTOA 六位验证码面板：与扫码共用 device flow，展示 user_code 而非二维码。
++impl LoginView {
++    fn render_cstoa_otp_pane(
++        &mut self,
++        mono_family: SharedString,
++        palette: &DesktopPalette,
++        cx: &mut Context<Self>,
++    ) -> impl IntoElement {
++        if self.active
++            && self.otp_code.is_none()
++            && !self.qr_running
++            && self.qr_error.is_none()
++            && self.qr_expires_at_ms == 0
++        {
++            let ent = cx.entity();
++            cx.defer(move |cx| ent.update(cx, |this, cx| this.start_cstoa_qr_flow(cx)));
++        }
++
++        let now = now_epoch_ms();
++        let expired = self.qr_expires_at_ms > 0 && now >= self.qr_expires_at_ms;
++        let rem_secs = if self.qr_expires_at_ms > now {
++            Some(self.qr_expires_at_ms.saturating_sub(now).div_ceil(1000))
++        } else {
++            None
++        };
++        let qr_pending = self.qr_loading || (self.qr_running && self.qr_error.is_none() && !expired);
++
++        let code_text = if let Some(ref code) = self.otp_code
++            && !expired
++        {
++            code.clone()
++        } else if let Some(ref err) = self.qr_error {
++            err.clone()
++        } else if qr_pending {
++            SharedString::from("正在获取…")
++        } else if expired {
++            SharedString::from("已过期")
++        } else {
++            SharedString::from("点击下方刷新")
++        };
++
++        let countdown_text = match rem_secs {
++            Some(s) => {
++                let mins = s / 60;
++                let secs = s % 60;
++                SharedString::from(format!("{mins:02}:{secs:02}"))
++            }
++            None if qr_pending => SharedString::from("加载中"),
++            None if expired => SharedString::from("00:00"),
++            None => SharedString::from("待刷新"),
++        };
++
++        div()
++            .w_full()
++            .flex()
++            .flex_col()
++            .items_center()
++            .gap(space::MD)
++            // 六位码展示卡
++            .child(
++                div()
++                    .id("cstpn-otp-code-box")
++                    .test_support()
++                    .a11y_status("cstpn-otp-code-box", code_text.clone())
++                    .w_full()
++                    .min_h(px(96.0))
++                    .px(space::MD)
++                    .rounded(radius::ROW)
++                    .border_1()
++                    .border_color(palette.border_subtle)
++                    .bg(palette.bg_surface)
++                    .flex()
++                    .flex_col()
++                    .items_center()
++                    .justify_center()
++                    .gap(space::XS)
++                    .child(
++                        apply_scale(div(), scale::CAPTION)
++                            .text_color(palette.text_secondary)
++                            .child(cjk_inline_label("六位验证码")),
++                    )
++                    .child(
++                        apply_scale(div(), scale::TITLE)
++                            .font_family(mono_family.clone())
++                            .font_weight(FontWeight::BOLD)
++                            .text_color(if self.otp_code.is_some() && !expired {
++                                palette.accent_ink
++                            } else {
++                                palette.text_secondary
++                            })
++                            .child(code_text),
++                    ),
++            )
++            // 倒计时 + 刷新
++            .child(
++                div()
++                    .flex()
++                    .items_center()
++                    .justify_center()
++                    .gap(space::SM)
++                    .child(
++                        apply_scale(div(), scale::CAPTION)
++                            .text_color(palette.text_secondary)
++                            .child(countdown_text),
++                    )
++                    .child(div().w(px(1.0)).h(px(12.0)).bg(palette.border_strong))
++                    .child(
++                        apply_scale(div(), scale::CAPTION_MEDIUM)
++                            .id("cstpn-otp-refresh-btn")
++                            .test_support()
++                            .a11y_button("cstpn-otp-refresh-btn", "刷新验证码")
+                             .h(height::INLINE)
+                             .px(space::XS)
+                             .rounded(radius::CONTROL)
+@@ -1275,6 +1428,34 @@
+                             .child(cjk_inline_label("刷新")),
+                     ),
+             )
++            // 打开授权页
++            .children(self.otp_auth_url.clone().map(|url| {
++                apply_scale(div(), scale::UI_MEDIUM)
++                    .id("cstpn-otp-open-url-btn")
++                    .test_support()
++                    .a11y_button("cstpn-otp-open-url-btn", "打开授权页面")
++                    .w_full()
++                    .h(height::CONTROL)
++                    .px(space::MD)
++                    .rounded(radius::CONTROL)
++                    .border_1()
++                    .border_color(palette.border_strong)
++                    .bg(palette.bg_workspace)
++                    .text_color(palette.text_primary)
++                    .flex()
++                    .items_center()
++                    .justify_between()
++                    .hover(|s| s.bg(palette.bg_item_hover))
++                    .on_click(move |_, _, _| {
++                        open_url_in_trusted_browser(&url);
++                    })
++                    .child(cjk_inline_label("打开授权页面"))
++                    .child(
++                        Icon::new(IconName::ExternalLink)
++                            .size(px(14.0))
++                            .text_color(palette.text_secondary),
++                    )
++            }))
+     }
+ }
+ 
+@@ -1323,6 +1504,9 @@
+         let tab_content = match self.tab {
+             LoginMethodTab::CstoaQr => self
+                 .render_cstoa_qr_pane(mono_family, &palette, cx)
++                .into_any_element(),
++            LoginMethodTab::Otp => self
++                .render_cstoa_otp_pane(mono_family, &palette, cx)
+                 .into_any_element(),
+             LoginMethodTab::OAuth => {
+                 let mut col = div().w_full().flex().flex_col().gap(space::SM);
+@@ -2070,7 +2254,52 @@
+             }
+         };
+ 
+-        // Compact switching footer below QR / form (`APIKEY 登录` / `OAuth 登录` / `自定义网关`)
++        // 切换栏：当前登录方式不显示，其余三种登录方式列在下面，网关入口固定显示。
++        macro_rules! login_switch {
++            ($id:expr, $label:expr, $target:expr) => {
++                login_compact_switch_btn(
++                    $id,
++                    $label,
++                    false,
++                    &palette,
++                    cx.listener(move |this, _, _, cx| {
++                        this.set_tab($target, cx);
++                    }),
++                )
++                .into_any_element()
++            };
++        }
++
++        let mut switches: Vec<gpui::AnyElement> = Vec::new();
++        if self.tab != LoginMethodTab::CstoaQr {
++            switches.push(login_switch!(
++                "login-tab-cstoa",
++                "扫码登录",
++                LoginMethodTab::CstoaQr
++            ));
++        }
++        if self.tab != LoginMethodTab::ApiKey {
++            switches.push(login_switch!(
++                "login-tab-apikey",
++                "APIKEY 登录",
++                LoginMethodTab::ApiKey
++            ));
++        }
++        if self.tab != LoginMethodTab::OAuth {
++            switches.push(login_switch!(
++                "login-tab-oauth",
++                "OAuth 登录",
++                LoginMethodTab::OAuth
++            ));
++        }
++        if self.tab != LoginMethodTab::Otp {
++            switches.push(login_switch!(
++                "login-tab-otp",
++                "六位验证码",
++                LoginMethodTab::Otp
++            ));
++        }
++
+         let mode_footer = div()
+             .w_full()
+             .pt(space::SM)
+@@ -2080,52 +2309,7 @@
+             .items_center()
+             .justify_between()
+             .gap(space::XS)
+-            .child(if self.tab == LoginMethodTab::CstoaQr {
+-                login_compact_switch_btn(
+-                    "login-tab-apikey",
+-                    "APIKEY 登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::ApiKey, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            } else {
+-                login_compact_switch_btn(
+-                    "login-tab-cstoa",
+-                    "扫码登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::CstoaQr, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            })
+-            .child(if self.tab == LoginMethodTab::OAuth {
+-                login_compact_switch_btn(
+-                    "login-tab-apikey",
+-                    "APIKEY 登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::ApiKey, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            } else {
+-                login_compact_switch_btn(
+-                    "login-tab-oauth",
+-                    "OAuth 登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::OAuth, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            })
++            .children(switches)
+             .child(login_compact_switch_btn(
+                 "login-goto-custom-gateway-btn",
+                 "自定义网关",
+@@ -2179,6 +2363,7 @@
+                                         LoginMethodTab::CstoaQr => "CSTOA 扫码登录",
+                                         LoginMethodTab::ApiKey => "APIKEY 凭据登录",
+                                         LoginMethodTab::OAuth => "OAuth 授权登录",
++                                        LoginMethodTab::Otp => "CSTOA 六位验证码登录",
+                                     })),
+                             )
+                             .child(
+@@ -2192,6 +2377,9 @@
+                                             "各服务凭据独立保存，就绪即可开始诊断"
+                                         }
+                                         LoginMethodTab::OAuth => "在系统浏览器中完成第三方账号授权",
++                                        LoginMethodTab::Otp => {
++                                            "在授权页面输入六位验证码完成 CSTOA 登录"
++                                        }
+                                     }),
+                             ),
+                     )
+@@ -2220,6 +2408,33 @@
+             .flex_row()
+             .child(left_canvas)
+             .child(right_viewport)
++    }
++}
++
++/// 从 CSTOA device flow 的 verification_uri_complete 提取六位验证码。
++/// 链接形如 `https://www.cstoa.top/#/oauth/device?code=399378`。
++fn extract_otp_code(uri: &str) -> Option<String> {
++    let bytes = uri.as_bytes();
++    let mut idx = 0;
++    while idx + 5 <= bytes.len() {
++        if &bytes[idx..idx + 5] == b"code=" {
++            let start = idx + 5;
++            let mut end = start;
++            while end < bytes.len() && bytes[end].is_ascii_digit() {
++                end += 1;
++            }
++            if end > start {
++                let digit_count = end - start;
++                if (4..=8).contains(&digit_count) {
++                    return Some(uri[start..end].to_owned());
++                }
++            }
++            idx = end.max(start + 1);
++        } else {
++            idx += 1;
++        }
+     }
++    None
+ }
+ 
