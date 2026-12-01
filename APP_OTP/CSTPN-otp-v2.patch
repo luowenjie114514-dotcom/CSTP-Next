@@ -1,0 +1,1388 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index b460425..6580b9b 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -590,29 +590,6 @@ dependencies = [
+  "arrayvec",
+ ]
+ 
+-[[package]]
+-name = "aws-lc-rs"
+-version = "1.19.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53"
+-dependencies = [
+- "aws-lc-sys",
+- "zeroize",
+-]
+-
+-[[package]]
+-name = "aws-lc-sys"
+-version = "0.47.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52"
+-dependencies = [
+- "cc",
+- "cmake",
+- "dunce",
+- "fs_extra",
+- "pkg-config",
+-]
+-
+ [[package]]
+ name = "backtrace"
+ version = "0.3.77"
+@@ -1128,15 +1105,6 @@ version = "1.1.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
+ 
+-[[package]]
+-name = "cmake"
+-version = "0.1.58"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+-dependencies = [
+- "cc",
+-]
+-
+ [[package]]
+ name = "cocoa"
+ version = "0.25.0"
+@@ -1148,7 +1116,7 @@ dependencies = [
+  "cocoa-foundation",
+  "core-foundation 0.9.4",
+  "core-graphics 0.23.2",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "libc",
+  "objc",
+ ]
+@@ -1184,16 +1152,6 @@ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
+ 
+-[[package]]
+-name = "combine"
+-version = "4.6.9"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4356eba6976435498d05a311ee9fc486da3bc81c200d3f0d7dd9703b41913f92"
+-dependencies = [
+- "bytes",
+- "memchr",
+-]
+-
+ [[package]]
+ name = "concurrent-queue"
+ version = "2.5.0"
+@@ -1263,6 +1221,35 @@ dependencies = [
+  "unicode-segmentation",
+ ]
+ 
++[[package]]
++name = "cookie"
++version = "0.18.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
++dependencies = [
++ "percent-encoding",
++ "time",
++ "version_check",
++]
++
++[[package]]
++name = "cookie_store"
++version = "0.22.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "15b2c103cf610ec6cae3da84a766285b42fd16aad564758459e6ecf128c75206"
++dependencies = [
++ "cookie",
++ "document-features",
++ "idna",
++ "log",
++ "publicsuffix",
++ "serde",
++ "serde_derive",
++ "serde_json",
++ "time",
++ "url",
++]
++
+ [[package]]
+ name = "core-foundation"
+ version = "0.9.4"
+@@ -1298,7 +1285,7 @@ dependencies = [
+  "bitflags 1.3.2",
+  "core-foundation 0.9.4",
+  "core-graphics-types 0.1.3",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "libc",
+ ]
+ 
+@@ -1311,7 +1298,7 @@ dependencies = [
+  "bitflags 2.13.2",
+  "core-foundation 0.10.1",
+  "core-graphics-types 0.2.0",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "libc",
+ ]
+ 
+@@ -1324,7 +1311,7 @@ dependencies = [
+  "bitflags 2.13.2",
+  "core-foundation 0.9.4",
+  "core-graphics-types 0.1.3",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "libc",
+ ]
+ 
+@@ -1358,7 +1345,7 @@ checksum = "a593227b66cbd4007b2a050dfdd9e1d1318311409c8d600dc82ba1b15ca9c130"
+ dependencies = [
+  "core-foundation 0.10.1",
+  "core-graphics 0.24.0",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "libc",
+ ]
+ 
+@@ -2368,6 +2355,15 @@ dependencies = [
+  "ttf-parser",
+ ]
+ 
++[[package]]
++name = "foreign-types"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f6f339eb8adc052cd2ca78910fda869aefa38d22d5cb648e6485e4d3fc06f3b1"
++dependencies = [
++ "foreign-types-shared 0.1.1",
++]
++
+ [[package]]
+ name = "foreign-types"
+ version = "0.5.0"
+@@ -2375,7 +2371,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d737d9aa519fb7b749cbc3b962edcf310a8dd1f4b67c91c4f83975dbdd17d965"
+ dependencies = [
+  "foreign-types-macros",
+- "foreign-types-shared",
++ "foreign-types-shared 0.3.1",
+ ]
+ 
+ [[package]]
+@@ -2389,6 +2385,12 @@ dependencies = [
+  "syn 3.0.9",
+ ]
+ 
++[[package]]
++name = "foreign-types-shared"
++version = "0.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
++
+ [[package]]
+ name = "foreign-types-shared"
+ version = "0.3.1"
+@@ -2415,12 +2417,6 @@ dependencies = [
+  "pkg-config",
+ ]
+ 
+-[[package]]
+-name = "fs_extra"
+-version = "1.3.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
+-
+ [[package]]
+ name = "futf"
+ version = "0.1.5"
+@@ -2988,7 +2984,7 @@ dependencies = [
+  "core-graphics 0.24.0",
+  "ctor",
+  "dispatch2",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "futures",
+  "gpui-fast",
+  "gpui-fast-apple",
+@@ -3408,7 +3404,7 @@ dependencies = [
+  "core-graphics 0.24.0",
+  "ctor",
+  "dispatch2",
+- "foreign-types",
++ "foreign-types 0.5.0",
+  "futures",
+  "gpui-pre",
+  "gpui-pre-apple",
+@@ -3925,6 +3921,22 @@ dependencies = [
+  "tower-service",
+ ]
+ 
++[[package]]
++name = "hyper-tls"
++version = "0.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "70206fc6890eaca9fde8a0bf71caa2ddfc9fe045ac9e5c70df101a7dbde866e0"
++dependencies = [
++ "bytes",
++ "http-body-util",
++ "hyper",
++ "hyper-util",
++ "native-tls",
++ "tokio",
++ "tokio-native-tls",
++ "tower-service",
++]
++
+ [[package]]
+ name = "hyper-util"
+ version = "0.1.21"
+@@ -4368,36 +4380,6 @@ version = "1.0.18"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+ 
+-[[package]]
+-name = "jni"
+-version = "0.22.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "5efd9a482cf3a427f00d6b35f14332adc7902ce91efb778580e180ff90fa3498"
+-dependencies = [
+- "cfg-if",
+- "combine",
+- "jni-macros",
+- "jni-sys 0.4.1",
+- "log",
+- "simd_cesu8",
+- "thiserror 2.0.21",
+- "walkdir",
+- "windows-link 0.2.1",
+-]
+-
+-[[package]]
+-name = "jni-macros"
+-version = "0.22.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a00109accc170f0bdb141fed3e393c565b6f5e072365c3bd58f5b062591560a3"
+-dependencies = [
+- "proc-macro2",
+- "quote",
+- "rustc_version",
+- "simd_cesu8",
+- "syn 2.0.119",
+-]
+-
+ [[package]]
+ name = "jni-sys"
+ version = "0.3.1"
+@@ -4966,6 +4948,23 @@ dependencies = [
+  "thiserror 2.0.21",
+ ]
+ 
++[[package]]
++name = "native-tls"
++version = "0.2.18"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "465500e14ea162429d264d44189adc38b199b62b1c21eea9f69e4b73cb03bbf2"
++dependencies = [
++ "libc",
++ "log",
++ "openssl",
++ "openssl-probe",
++ "openssl-sys",
++ "schannel",
++ "security-framework",
++ "security-framework-sys",
++ "tempfile",
++]
++
+ [[package]]
+ name = "ndk-sys"
+ version = "0.6.0+11769913"
+@@ -5619,12 +5618,49 @@ dependencies = [
+  "libc",
+ ]
+ 
++[[package]]
++name = "openssl"
++version = "0.10.82"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4de8111e94a56adca7ebfe6c365b6d42f99deb69b74b6becacd4204e2f193aa2"
++dependencies = [
++ "bitflags 2.13.2",
++ "cfg-if",
++ "foreign-types 0.3.2",
++ "libc",
++ "openssl-macros",
++ "openssl-sys",
++]
++
++[[package]]
++name = "openssl-macros"
++version = "0.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "openssl-probe"
+ version = "0.2.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
+ 
++[[package]]
++name = "openssl-sys"
++version = "0.9.118"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "19c413d6ec9ebaf5e1c829d355cb3e9f783778d700f135be0921d52fce3c60ae"
++dependencies = [
++ "cc",
++ "libc",
++ "pkg-config",
++ "vcpkg",
++]
++
+ [[package]]
+ name = "option-ext"
+ version = "0.2.0"
+@@ -6260,6 +6296,22 @@ dependencies = [
+  "syn 3.0.9",
+ ]
+ 
++[[package]]
++name = "psl-types"
++version = "2.0.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
++
++[[package]]
++name = "publicsuffix"
++version = "2.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6f42ea446cab60335f76979ec15e12619a2165b5ae2c12166bef27d283a9fadf"
++dependencies = [
++ "idna",
++ "psl-types",
++]
++
+ [[package]]
+ name = "pxfm"
+ version = "0.1.30"
+@@ -6329,7 +6381,6 @@ version = "0.11.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe"
+ dependencies = [
+- "aws-lc-rs",
+  "bytes",
+  "getrandom 0.4.3",
+  "lru-slab",
+@@ -6706,27 +6757,27 @@ checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
+ dependencies = [
+  "base64 0.23.1",
+  "bytes",
++ "cookie",
++ "cookie_store",
+  "futures-core",
+  "futures-util",
+  "http",
+  "http-body",
+  "http-body-util",
+  "hyper",
+- "hyper-rustls",
++ "hyper-tls",
+  "hyper-util",
+  "js-sys",
+  "log",
++ "native-tls",
+  "percent-encoding",
+  "pin-project-lite",
+- "quinn",
+- "rustls",
+  "rustls-pki-types",
+- "rustls-platform-verifier",
+  "serde",
+  "serde_json",
+  "sync_wrapper",
+  "tokio",
+- "tokio-rustls",
++ "tokio-native-tls",
+  "tokio-util",
+  "tower",
+  "tower-http",
+@@ -6977,7 +7028,6 @@ version = "0.23.46"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+ dependencies = [
+- "aws-lc-rs",
+  "once_cell",
+  "ring",
+  "rustls-pki-types",
+@@ -7017,40 +7067,12 @@ dependencies = [
+  "zeroize",
+ ]
+ 
+-[[package]]
+-name = "rustls-platform-verifier"
+-version = "0.7.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "1167586491e2b18b8bfbb293e8180ec17c201c4f076d7cb3070ca964e7598f98"
+-dependencies = [
+- "core-foundation 0.10.1",
+- "core-foundation-sys",
+- "jni",
+- "log",
+- "once_cell",
+- "rustls",
+- "rustls-native-certs",
+- "rustls-platform-verifier-android",
+- "rustls-webpki",
+- "security-framework",
+- "security-framework-sys",
+- "webpki-root-certs",
+- "windows-sys 0.61.2",
+-]
+-
+-[[package]]
+-name = "rustls-platform-verifier-android"
+-version = "0.2.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "eec689c0bc40ff2458a5977b6619cb718087084a18e02a131c599b62d05e1a5f"
+-
+ [[package]]
+ name = "rustls-webpki"
+ version = "0.103.16"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4443b1b6d39d7c663139942cc4558262562d2c84123bb6282ef177009ca8b281"
+ dependencies = [
+- "aws-lc-rs",
+  "ring",
+  "rustls-pki-types",
+  "untrusted",
+@@ -7425,16 +7447,6 @@ version = "0.3.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+ 
+-[[package]]
+-name = "simd_cesu8"
+-version = "1.2.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "11031e251abf8611c80f460e19dbdeb54a66db918e49c65a7065b46ac7aec520"
+-dependencies = [
+- "rustc_version",
+- "simdutf8",
+-]
+-
+ [[package]]
+ name = "simd_helpers"
+ version = "0.1.0"
+@@ -7935,6 +7947,7 @@ dependencies = [
+  "powerfmt",
+  "serde_core",
+  "time-core",
++ "time-macros",
+ ]
+ 
+ [[package]]
+@@ -7943,6 +7956,16 @@ version = "0.1.9"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9e1c906769ad99c88eaa54e728060edef082f8e358ff32030cb7c7d315e81109"
+ 
++[[package]]
++name = "time-macros"
++version = "0.2.32"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85"
++dependencies = [
++ "num-conv",
++ "time-core",
++]
++
+ [[package]]
+ name = "tiny-keccak"
+ version = "2.0.2"
+@@ -8032,6 +8055,16 @@ dependencies = [
+  "syn 3.0.9",
+ ]
+ 
++[[package]]
++name = "tokio-native-tls"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bbae76ab933c85776efabc971569dd6119c580d8f5d448769dec1764bf796ef2"
++dependencies = [
++ "native-tls",
++ "tokio",
++]
++
+ [[package]]
+ name = "tokio-rustls"
+ version = "0.26.6"
+@@ -8498,6 +8531,12 @@ dependencies = [
+  "wasm-bindgen",
+ ]
+ 
++[[package]]
++name = "vcpkg"
++version = "0.2.15"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
++
+ [[package]]
+ name = "version_check"
+ version = "0.9.5"
+@@ -8785,15 +8824,6 @@ dependencies = [
+  "wasm-bindgen",
+ ]
+ 
+-[[package]]
+-name = "webpki-root-certs"
+-version = "1.0.11"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e49d0e65abc00c142e8f9428da991da9f1a250c39be97459901eb12b9b49f62a"
+-dependencies = [
+- "rustls-pki-types",
+-]
+-
+ [[package]]
+ name = "weezl"
+ version = "0.1.12"
+diff --git a/Cargo.toml b/Cargo.toml
+index fb98967..98ed287 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -53,7 +53,7 @@ rquickjs = { version = "0.14" }
+ unicode-segmentation = "1.13"
+ regex = "=1.13.1"
+ regress = { path = "vendor/regress", version = "=0.12.0", default-features = false, features = ["std", "utf16"] }
+-reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
++reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "cookies"] }
+ schemars = { version = "=1.2.3", features = ["derive"] }
+ serde = { version = "1", features = ["derive"] }
+ serde_json = "1"
+diff --git a/crates/cst-client/src/http.rs b/crates/cst-client/src/http.rs
+index 26cdb16..8def1e7 100644
+--- a/crates/cst-client/src/http.rs
++++ b/crates/cst-client/src/http.rs
+@@ -1325,6 +1325,26 @@ impl AppHttpClient {
+         .await
+     }
+ 
++    /// CSTOA 动态验证码登录（学号 + 密码 + 用户自己的动态码）。
++    pub async fn login_totp(
++        &self,
++        id: &str,
++        password: &str,
++        totp_code: &str,
++    ) -> Result<Value, ClientError> {
++        let key = uuid::Uuid::new_v4().to_string();
++        self.request_value(
++            Method::POST,
++            "/api/auth/cstoa/totp",
++            Some(&serde_json::json!({
++                "id": id, "password": password, "totpCode": totp_code,
++            })),
++            Some(&key),
++            Some(Duration::from_secs(60)),
++        )
++        .await
++    }
++
+     pub async fn start_auth_flow(
+         &self,
+         provider_id: &str,
+diff --git a/crates/cst-client/src/runtime.rs b/crates/cst-client/src/runtime.rs
+index 6de82f9..cd0cf66 100644
+--- a/crates/cst-client/src/runtime.rs
++++ b/crates/cst-client/src/runtime.rs
+@@ -1191,6 +1191,19 @@ impl ClientHandle {
+             .await
+     }
+ 
++    pub async fn login_totp(
++        &self,
++        id: String,
++        password: String,
++        totp_code: String,
++    ) -> Result<Value, ClientError> {
++        let http = self.core.http.clone();
++        self.spawn_tokio(async move {
++            http.login_totp(&id, &password, &totp_code).await
++        })
++        .await
++    }
++
+     pub async fn start_auth_flow(
+         &self,
+         provider_id: String,
+diff --git a/crates/cst-desktop/src/auth/login_view.rs b/crates/cst-desktop/src/auth/login_view.rs
+index 5291309..fa190dd 100644
+--- a/crates/cst-desktop/src/auth/login_view.rs
++++ b/crates/cst-desktop/src/auth/login_view.rs
+@@ -33,6 +33,8 @@ pub enum LoginMethodTab {
+     CstoaQr,
+     ApiKey,
+     OAuth,
++    /// CSTOA 六位验证码登录（与扫码共用 device flow，展示 user_code 而非二维码）。
++    Otp,
+ }
+ 
+ #[derive(Debug, Clone)]
+@@ -62,6 +64,13 @@ pub struct LoginView {
+     oauth_flow_id: Option<String>,
+     oauth_auth_url: Option<String>,
+     oauth_user_code: Option<SharedString>,
++    /// CSTOA device flow 下发的授权页地址。
++    otp_auth_url: Option<String>,
++    otp_id_input: Entity<InputState>,
++    otp_password_input: Entity<InputState>,
++    otp_code_input: Entity<InputState>,
++    otp_submitting: bool,
++    otp_error: Option<SharedString>,
+     oauth_prompt_id: Option<String>,
+     oauth_prompt_label: Option<SharedString>,
+     oauth_prompt_secret: bool,
+@@ -105,6 +114,11 @@ impl LoginView {
+         let account_id_input = cx.new(|cx| InputState::new(window, cx).placeholder("Account ID"));
+         let gateway_id_input = cx.new(|cx| InputState::new(window, cx).placeholder("Gateway ID"));
+         let oauth_prompt_input = cx.new(|cx| InputState::new(window, cx).placeholder("输入授权码"));
++        let otp_id_input = cx.new(|cx| InputState::new(window, cx).placeholder("学号 / 用户名"));
++        let otp_password_input = cx.new(|cx| {
++            InputState::new(window, cx).placeholder("CSTOA 密码").masked(true)
++        });
++        let otp_code_input = cx.new(|cx| InputState::new(window, cx).placeholder("000000"));
+ 
+         let mut subscriptions: Vec<Subscription> = [
+             &api_key_input,
+@@ -170,12 +184,18 @@ impl LoginView {
+             oauth_flow_id: None,
+             oauth_auth_url: None,
+             oauth_user_code: None,
++            otp_auth_url: None,
+             oauth_prompt_id: None,
+             oauth_prompt_label: None,
+             oauth_prompt_secret: false,
+             oauth_prompt_input,
+             oauth_submitting: false,
+             oauth_error: None,
++            otp_id_input,
++            otp_password_input,
++            otp_code_input,
++            otp_submitting: false,
++            otp_error: None,
+             window: window.window_handle(),
+             qr_expires_at_ms: 0,
+             qr_loading: false,
+@@ -208,7 +228,7 @@ impl LoginView {
+             self.enter_dx = px(0.0);
+             self.enter_dy = px(0.0);
+             self.set_tab_inner(LoginMethodTab::CstoaQr, false, cx);
+-        } else if self.tab == LoginMethodTab::CstoaQr {
++        } else if matches!(self.tab, LoginMethodTab::CstoaQr | LoginMethodTab::Otp) {
+             self.start_cstoa_qr_flow(cx);
+         }
+         cx.notify();
+@@ -227,8 +247,9 @@ impl LoginView {
+         if animate_slide && self.tab != tab {
+             let tab_order = |t: LoginMethodTab| match t {
+                 LoginMethodTab::CstoaQr => 0,
+-                LoginMethodTab::ApiKey => 1,
+-                LoginMethodTab::OAuth => 2,
++                LoginMethodTab::Otp => 1,
++                LoginMethodTab::ApiKey => 2,
++                LoginMethodTab::OAuth => 3,
+             };
+             let dir = if tab_order(tab) >= tab_order(self.tab) {
+                 1.0
+@@ -258,6 +279,7 @@ impl LoginView {
+         self.oauth_flow_id = None;
+         self.oauth_auth_url = None;
+         self.oauth_user_code = None;
++        self.otp_auth_url = None;
+         self.oauth_prompt_id = None;
+         self.oauth_prompt_label = None;
+         self.oauth_prompt_secret = false;
+@@ -301,7 +323,7 @@ impl LoginView {
+             });
+         })
+         .detach();
+-        if self.active && tab == LoginMethodTab::CstoaQr {
++        if self.active && matches!(tab, LoginMethodTab::CstoaQr | LoginMethodTab::Otp) {
+             self.start_cstoa_qr_flow(cx);
+         }
+         cx.notify();
+@@ -380,6 +402,7 @@ impl LoginView {
+         self.qr_error = None;
+         self.qr_expires_at_ms = 0;
+         self.qr_loading = false;
++        self.otp_auth_url = None;
+         cx.notify();
+     }
+ 
+@@ -390,7 +413,7 @@ impl LoginView {
+ 
+     pub fn start_cstoa_qr_flow(&mut self, cx: &mut Context<Self>) {
+         if !self.active
+-            || self.tab != LoginMethodTab::CstoaQr
++            || !matches!(self.tab, LoginMethodTab::CstoaQr | LoginMethodTab::Otp)
+             || self.qr_running
+             || self.qr_matrix.is_some()
+             || self.qr_error.is_some()
+@@ -434,6 +457,8 @@ impl LoginView {
+                             Some(parsed) if flow_id.is_some() => {
+                                 this.active_qr_flow_id = flow_id.clone();
+                                 this.qr_expires_at_ms = parsed.expires_at_ms;
++                                // OTP 与扫码共用 device flow，从授权链接提取六位验证码。
++                                this.otp_auth_url = Some(parsed.verification_uri_complete.clone());
+                                 match encode_qr_matrix_offline(&parsed.verification_uri_complete) {
+                                     Ok(matrix) => this.qr_matrix = Some(matrix),
+                                     Err(err) => this.qr_error = Some(err.into()),
+@@ -922,6 +947,62 @@ impl LoginView {
+         self.dismiss_dropdown(window, cx);
+     }
+ 
++    /// 提交 CSTOA 动态验证码登录：学号 + 密码 + 用户自己的 Authenticator 动态码。
++    fn submit_totp(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
++        if self.otp_submitting || !self.active || self.tab != LoginMethodTab::Otp {
++            return;
++        }
++        let id = self.otp_id_input.read(cx).text().to_string().trim().to_owned();
++        let password = Zeroizing::new(self.otp_password_input.read(cx).text().to_string());
++        let code = self.otp_code_input.read(cx).text().to_string().trim().to_owned();
++        if id.is_empty() {
++            self.otp_error = Some("请输入学号或用户名。".into());
++            cx.notify();
++            return;
++        }
++        if password.trim().is_empty() {
++            self.otp_error = Some("请输入 CSTOA 密码。".into());
++            cx.notify();
++            return;
++        }
++        if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
++            self.otp_error = Some("动态验证码必须是 6 位数字。".into());
++            cx.notify();
++            return;
++        }
++
++        self.otp_submitting = true;
++        self.otp_error = None;
++        cx.notify();
++
++        let client = self.client.clone();
++        let id2 = id.clone();
++        let code2 = code.clone();
++        let password_str = password.to_string();
++        let entity = cx.entity().downgrade();
++        cx.spawn(async move |_, cx| {
++            let result = client
++                .login_totp(id2, password_str, code2)
++                .await
++                .map_err(|e| e.to_string());
++            entity.update(cx, |this, cx| {
++                this.otp_submitting = false;
++                match result {
++                    Ok(_) => {
++                        this.otp_error = None;
++                        cx.emit(LoginViewEvent::NavigateToAccount);
++                    }
++                    Err(msg) => {
++                        this.otp_error = Some(msg.into());
++                    }
++                }
++                cx.notify();
++            })
++            .ok();
++        })
++        .detach();
++    }
++
+     fn submit_api_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+         if self.saving_key || !self.active || self.tab != LoginMethodTab::ApiKey {
+             return;
+@@ -1278,6 +1359,163 @@ impl LoginView {
+     }
+ }
+ 
++/// CSTOA 六位验证码面板：与扫码共用 device flow，展示 user_code 而非二维码。
++impl LoginView {
++    fn render_cstoa_otp_pane(
++        &mut self,
++        _mono_family: SharedString,
++        palette: &DesktopPalette,
++        cx: &mut Context<Self>,
++    ) -> impl IntoElement {
++        let busy = self.otp_submitting;
++        let err = self.otp_error.clone();
++
++        div()
++            .w_full()
++            .flex()
++            .flex_col()
++            .gap(space::SM)
++            // 学号
++            .child(
++                div()
++                    .w_full()
++                    .flex()
++                    .flex_col()
++                    .gap(space::TIGHT)
++                    .child(
++                        apply_scale(div(), scale::CAPTION_MEDIUM)
++                            .text_color(palette.text_primary)
++                            .child(cjk_inline_label("学号 / 用户名")),
++                    )
++                    .child(
++                        div()
++                            .w_full()
++                            .h(px(36.0))
++                            .px(space::XS)
++                            .rounded(radius::CONTROL)
++                            .border_1()
++                            .border_color(palette.border_strong)
++                            .bg(palette.bg_workspace)
++                            .flex()
++                            .items_center()
++                            .child(
++                                Input::new(&self.otp_id_input)
++                                    .accessibility_id("login-otp-id-input")
++                                    .disabled(busy)
++                                    .aria_label("学号 / 用户名")
++                                    .appearance(false)
++                                    .bordered(false)
++                                    .focus_bordered(false)
++                                    .w_full()
++                                    .h_full(),
++                            ),
++                    ),
++            )
++            // 密码
++            .child(
++                div()
++                    .w_full()
++                    .flex()
++                    .flex_col()
++                    .gap(space::TIGHT)
++                    .child(
++                        apply_scale(div(), scale::CAPTION_MEDIUM)
++                            .text_color(palette.text_primary)
++                            .child(cjk_inline_label("CSTOA 密码")),
++                    )
++                    .child(
++                        div()
++                            .w_full()
++                            .h(px(36.0))
++                            .px(space::XS)
++                            .rounded(radius::CONTROL)
++                            .border_1()
++                            .border_color(palette.border_strong)
++                            .bg(palette.bg_workspace)
++                            .flex()
++                            .items_center()
++                            .child(
++                                Input::new(&self.otp_password_input)
++                                    .accessibility_id("login-otp-password-input")
++                                    .disabled(busy)
++                                    .aria_label("CSTOA 密码")
++                                    .appearance(false)
++                                    .bordered(false)
++                                    .focus_bordered(false)
++                                    .w_full()
++                                    .h_full(),
++                            ),
++                    ),
++            )
++            // 动态码
++            .child(
++                div()
++                    .w_full()
++                    .flex()
++                    .flex_col()
++                    .gap(space::TIGHT)
++                    .child(
++                        apply_scale(div(), scale::CAPTION_MEDIUM)
++                            .text_color(palette.text_primary)
++                            .child(cjk_inline_label("Authenticator 6 位动态码")),
++                    )
++                    .child(
++                        div()
++                            .w_full()
++                            .h(px(36.0))
++                            .px(space::XS)
++                            .rounded(radius::CONTROL)
++                            .border_1()
++                            .border_color(palette.border_strong)
++                            .bg(palette.bg_workspace)
++                            .flex()
++                            .items_center()
++                            .child(
++                                Input::new(&self.otp_code_input)
++                                    .accessibility_id("login-otp-code-input")
++                                    .disabled(busy)
++                                    .aria_label("6 位动态码")
++                                    .appearance(false)
++                                    .bordered(false)
++                                    .focus_bordered(false)
++                                    .w_full()
++                                    .h_full(),
++                            ),
++                    ),
++            )
++            // 错误
++            .children(err.map(|msg| {
++                apply_scale(div(), scale::CAPTION)
++                    .text_color(palette.status_danger)
++                    .child(msg)
++            }))
++            // 登录按钮（Next）
++            .child(
++                apply_scale(div(), scale::UI_MEDIUM)
++                    .id("cstpn-otp-submit-btn")
++                    .test_support()
++                    .a11y_button("cstpn-otp-submit-btn", "使用动态码登录（Next）")
++                    .w_full()
++                    .h(height::CONTROL)
++                    .rounded(radius::CONTROL)
++                    .bg(palette.accent_solid)
++                    .text_color(palette.text_on_accent)
++                    .flex()
++                    .items_center()
++                    .justify_center()
++                    .hover(|s| s.bg(palette.accent_hover))
++                    .on_click(cx.listener(|this, _, window, cx| {
++                        this.submit_totp(window, cx);
++                    }))
++                    .child(cjk_inline_label(if busy {
++                        "正在登录…"
++                    } else {
++                        "使用动态码登录（Next）"
++                    })),
++            )
++    }
++}
++
+ impl Render for LoginView {
+     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+         let theme_global = DesktopThemeGlobal::current(cx);
+@@ -1324,6 +1562,9 @@ impl Render for LoginView {
+             LoginMethodTab::CstoaQr => self
+                 .render_cstoa_qr_pane(mono_family, &palette, cx)
+                 .into_any_element(),
++            LoginMethodTab::Otp => self
++                .render_cstoa_otp_pane(mono_family, &palette, cx)
++                .into_any_element(),
+             LoginMethodTab::OAuth => {
+                 let mut col = div().w_full().flex().flex_col().gap(space::SM);
+                 if let Some(ref active_pid) = self.oauth_active_provider.clone() {
+@@ -2070,7 +2311,52 @@ impl Render for LoginView {
+             }
+         };
+ 
+-        // Compact switching footer below QR / form (`APIKEY 登录` / `OAuth 登录` / `自定义网关`)
++        // 切换栏：当前登录方式不显示，其余三种登录方式列在下面，网关入口固定显示。
++        macro_rules! login_switch {
++            ($id:expr, $label:expr, $target:expr) => {
++                login_compact_switch_btn(
++                    $id,
++                    $label,
++                    false,
++                    &palette,
++                    cx.listener(move |this, _, _, cx| {
++                        this.set_tab($target, cx);
++                    }),
++                )
++                .into_any_element()
++            };
++        }
++
++        let mut switches: Vec<gpui::AnyElement> = Vec::new();
++        if self.tab != LoginMethodTab::CstoaQr {
++            switches.push(login_switch!(
++                "login-tab-cstoa",
++                "扫码登录",
++                LoginMethodTab::CstoaQr
++            ));
++        }
++        if self.tab != LoginMethodTab::ApiKey {
++            switches.push(login_switch!(
++                "login-tab-apikey",
++                "APIKEY 登录",
++                LoginMethodTab::ApiKey
++            ));
++        }
++        if self.tab != LoginMethodTab::OAuth {
++            switches.push(login_switch!(
++                "login-tab-oauth",
++                "OAuth 登录",
++                LoginMethodTab::OAuth
++            ));
++        }
++        if self.tab != LoginMethodTab::Otp {
++            switches.push(login_switch!(
++                "login-tab-otp",
++                "六位验证码",
++                LoginMethodTab::Otp
++            ));
++        }
++
+         let mode_footer = div()
+             .w_full()
+             .pt(space::SM)
+@@ -2080,52 +2366,7 @@ impl Render for LoginView {
+             .items_center()
+             .justify_between()
+             .gap(space::XS)
+-            .child(if self.tab == LoginMethodTab::CstoaQr {
+-                login_compact_switch_btn(
+-                    "login-tab-apikey",
+-                    "APIKEY 登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::ApiKey, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            } else {
+-                login_compact_switch_btn(
+-                    "login-tab-cstoa",
+-                    "扫码登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::CstoaQr, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            })
+-            .child(if self.tab == LoginMethodTab::OAuth {
+-                login_compact_switch_btn(
+-                    "login-tab-apikey",
+-                    "APIKEY 登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::ApiKey, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            } else {
+-                login_compact_switch_btn(
+-                    "login-tab-oauth",
+-                    "OAuth 登录",
+-                    false,
+-                    &palette,
+-                    cx.listener(|this, _, _, cx| {
+-                        this.set_tab(LoginMethodTab::OAuth, cx);
+-                    }),
+-                )
+-                .into_any_element()
+-            })
++            .children(switches)
+             .child(login_compact_switch_btn(
+                 "login-goto-custom-gateway-btn",
+                 "自定义网关",
+@@ -2179,6 +2420,7 @@ impl Render for LoginView {
+                                         LoginMethodTab::CstoaQr => "CSTOA 扫码登录",
+                                         LoginMethodTab::ApiKey => "APIKEY 凭据登录",
+                                         LoginMethodTab::OAuth => "OAuth 授权登录",
++                                        LoginMethodTab::Otp => "CSTOA 六位验证码登录",
+                                     })),
+                             )
+                             .child(
+@@ -2192,6 +2434,9 @@ impl Render for LoginView {
+                                             "各服务凭据独立保存，就绪即可开始诊断"
+                                         }
+                                         LoginMethodTab::OAuth => "在系统浏览器中完成第三方账号授权",
++                                        LoginMethodTab::Otp => {
++                                            "在授权页面输入六位验证码完成 CSTOA 登录"
++                                        }
+                                     }),
+                             ),
+                     )
+diff --git a/crates/cst-kit/src/auth/mod.rs b/crates/cst-kit/src/auth/mod.rs
+index c43a146..e2a6553 100644
+--- a/crates/cst-kit/src/auth/mod.rs
++++ b/crates/cst-kit/src/auth/mod.rs
+@@ -10,9 +10,11 @@ use std::path::Path;
+ use std::sync::Arc;
+ 
+ use pi_ai::{
+-    AuthInteraction, AuthType, Credential, ModelsRefreshOptions, ModelsRefreshResult, Provider,
++    AuthInteraction, AuthType, Credential, CredentialStore, ModelsRefreshOptions,
++    ModelsRefreshResult, Provider,
+ };
+ use pi_runtime::{ConfigValueResolver, CreateModelRuntimeOptions, ModelRuntime};
++use tokio_util::sync::CancellationToken;
+ 
+ use models::Catalog;
+ use oa::OaClient;
+@@ -104,6 +106,35 @@ impl AuthRuntime {
+         let _ = self.refresh(false).await;
+         Ok(credential)
+     }
++    /// CSTOA 动态验证码登录：学号 + 密码 + 用户自己的 Authenticator 动态码。
++    pub async fn login_totp(
++        &self,
++        id: &str,
++        password: &str,
++        totp_code: &str,
++    ) -> Result<Credential, String> {
++        let cancel = CancellationToken::new();
++        let oauth = self
++            .catalog
++            .client
++            .login_by_totp(&self.files, id, password, totp_code, cancel)
++            .await?;
++        let credential = Credential::OAuth(oauth);
++        // 写入凭据存储，让后续会话与模型列表复用登录态。
++        let stored = credential.clone();
++        self.runtime
++            .credentials()
++            .modify("cstoa", Box::new(move |_| {
++                let c = stored.clone();
++                Box::pin(async move { Ok(Some(c)) })
++            }))
++            .await
++            .map_err(|e| format!("保存登录凭据失败：{e}"))?;
++        self.invalidate_account();
++        let _ = self.refresh(false).await;
++        Ok(credential)
++    }
++
+     /// Unified provider login that handles CSTOA catalog/account coordination internally.
+     pub async fn login_provider(
+         &self,
+diff --git a/crates/cst-kit/src/auth/oa.rs b/crates/cst-kit/src/auth/oa.rs
+index dbfa7e6..691aa4d 100644
+--- a/crates/cst-kit/src/auth/oa.rs
++++ b/crates/cst-kit/src/auth/oa.rs
+@@ -204,6 +204,156 @@ impl OaClient {
+             }
+         }
+     }
++    /// 通过 CSTOA 学号、密码与用户自己的 Authenticator 动态码登录。
++    ///
++    /// 凭据只存活于本次请求的 cookie 容器，不写入磁盘。流程：
++    ///   1. 申请 device_code（与扫码相同）
++    ///   2. POST /api/member/login，首次可能返回 10018 要求动态码
++    ///   3. POST /api/oauth/device/decision 用同一动态码确认授权
++    ///   4. 轮询 /api/oauth/token 换取凭据
++    pub async fn login_by_totp(
++        &self,
++        files: &JsonFiles,
++        id: &str,
++        password: &str,
++        totp_code: &str,
++        cancel: CancellationToken,
++    ) -> Result<OAuthCredential, String> {
++        if cancel.is_cancelled() {
++            return Err("Login cancelled".into());
++        }
++        let id = id.trim();
++        if id.is_empty() || id.len() > 64 {
++            return Err("学号或用户名格式无效。".into());
++        }
++        if password.is_empty() {
++            return Err("密码不能为空。".into());
++        }
++        if !totp_code.chars().all(|c| c.is_ascii_digit()) || totp_code.len() != 6 {
++            return Err("动态验证码必须是 6 位数字。".into());
++        }
++
++        // 1. 申请设备码（与扫码路径一致）
++        let device_id = device::get(files).await?;
++        let (status, auth) = self
++            .request(
++                "/api/oauth/device_authorization",
++                Some(json!({
++                    "device_id": device_id, "name": "cst-pilot", "platform": "Windows",
++                    "agent_version": env!("CARGO_PKG_VERSION"), "scope": ["llm:chat"]
++                })),
++                None,
++                cancel.clone(),
++                30,
++            )
++            .await?;
++        if !(200..300).contains(&status) {
++            return Err(format!("设备授权申请失败（HTTP {status}），请稍后重试。"));
++        }
++        let device_code = text(&auth, "device_code", 8192)
++            .ok_or("设备授权响应缺少必要字段。")?
++            .to_owned();
++        let user_code = text(&auth, "user_code", 64)
++            .ok_or("设备授权响应缺少用户码。")?
++            .to_owned();
++        let expires = number(&auth, "expires_in", 300).min(900);
++        let mut interval = number(&auth, "interval", 5).clamp(1, 60);
++
++        // 2. 用独立 cookie 客户端做 OA 登录（保留会话 Cookie）
++        let cookie_client = OaClient {
++            host: self.host.clone(),
++            transport: Arc::new(JsonHttp::with_cookies(true)?),
++            clock: self.clock.clone(),
++        };
++        // 与旧版一致：首次不带 totp_code；返回 10018 才带码重试。
++        let login_body = json!({
++            "id": id, "password": password, "keep_online": false,
++            "remember_device": false,
++        });
++        let (mut login_status, mut login_result) = cookie_client
++            .request("/api/member/login", Some(login_body), None, cancel.clone(), 30)
++            .await?;
++        if login_status >= 500 {
++            return Err(format!("OA 服务暂时不可用（HTTP {login_status}），请稍后重试。"));
++        }
++        if login_result.get("code").and_then(Value::as_i64) == Some(10018) {
++            let retry_body = json!({
++                "id": id, "password": password, "keep_online": false,
++                "remember_device": false, "totp_code": totp_code,
++            });
++            let (s2, r2) = cookie_client
++                .request("/api/member/login", Some(retry_body), None, cancel.clone(), 30)
++                .await?;
++            login_status = s2;
++            login_result = r2;
++        }
++        if login_result.get("result") != Some(&Value::Bool(true)) {
++            let reason = login_result
++                .get("reason")
++                .and_then(Value::as_str)
++                .filter(|s| !s.is_empty())
++                .unwrap_or("OA 登录失败");
++            let code = login_result.get("code").and_then(Value::as_i64);
++            return Err(match code {
++                Some(10019) => format!("动态验证码不正确：{reason}"),
++                Some(10020) => format!("{reason}；连续输错会锁定，请稍后再试。"),
++                _ => format!("CSTOA 登录失败（code={:?}）：{reason}", code),
++            });
++        }
++
++        // 3. 用同一动态码确认设备授权
++        let (decision_status, decision) = cookie_client
++            .request("/api/oauth/device/decision", Some(json!({
++                "user_code": user_code, "approve": true,
++                "totp_code": totp_code, "remember": false,
++            })), None, cancel.clone(), 30)
++            .await?;
++        if decision_status >= 500 {
++            return Err(format!("OA 服务暂时不可用（HTTP {decision_status}），请稍后重试。"));
++        }
++        if decision.get("result") != Some(&Value::Bool(true)) {
++            let reason = decision
++                .get("reason")
++                .and_then(Value::as_str)
++                .filter(|s| !s.is_empty())
++                .unwrap_or("设备授权确认失败");
++            return Err(format!("设备授权确认失败：{reason}"));
++        }
++
++        // 4. 轮询令牌
++        let deadline = self.clock.now().saturating_add(expires * 1000);
++        loop {
++            let remaining = deadline.saturating_sub(self.clock.now());
++            if remaining == 0 {
++                return Err("设备码已过期，请重新发起登录。".into());
++            }
++            self.clock
++                .sleep(Duration::from_millis((interval * 1000).min(remaining)), cancel.clone())
++                .await?;
++            let remaining = deadline.saturating_sub(self.clock.now());
++            let result = tokio::time::timeout(
++                Duration::from_millis(remaining),
++                self.request("/api/oauth/token", Some(json!({
++                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
++                    "device_code": device_code,
++                })), None, cancel.clone(), 30),
++            )
++            .await
++            .map_err(|_| "设备码已过期，请重新发起登录。")??;
++            let (status, value) = result;
++            if (200..300).contains(&status) {
++                return self.parse_credential(&value);
++            }
++            match value.get("error").and_then(Value::as_str) {
++                Some("authorization_pending") => (),
++                Some("slow_down") => interval = interval.saturating_add(5),
++                Some("access_denied") => return Err("授权已被拒绝，请重新发起登录。".into()),
++                Some("expired_token") => return Err("设备码已过期，请重新发起登录。".into()),
++                _ => return Err(format!("令牌请求失败（HTTP {status}），请稍后重试。")),
++            }
++        }
++    }
++
+     fn parse_credential(&self, value: &Value) -> Result<OAuthCredential, String> {
+         let access = text(value, "access_token", 16384)
+             .ok_or("令牌响应缺少有效 access_token。")?
+@@ -323,9 +473,21 @@ pub(crate) fn validate_base(value: &str) -> Result<Url, String> {
+ struct JsonHttp(reqwest::Client);
+ impl JsonHttp {
+     fn new() -> Result<Self, String> {
+-        reqwest::Client::builder()
++        Self::with_cookies(false)
++    }
++
++    /// TOTP 登录需要保留 OA 会话 Cookie；普通请求不启用，避免跨流程串扰。
++    fn with_cookies(enabled: bool) -> Result<Self, String> {
++        // CSTOA 网关会拒绝空 User-Agent 的请求（返回 code=10001 拒绝访问），
++        // reqwest 默认不发该头，必须显式设置。
++        let mut builder = reqwest::Client::builder()
++            .user_agent(concat!("cst-pilot/", env!("CARGO_PKG_VERSION")))
+             .redirect(reqwest::redirect::Policy::none())
+-            .timeout(Duration::from_secs(30))
++            .timeout(Duration::from_secs(30));
++        if enabled {
++            builder = builder.cookie_store(true);
++        }
++        builder
+             .build()
+             .map(Self)
+             .map_err(|_| "账号网络客户端初始化失败。".into())
+diff --git a/crates/cst-server/src/routes/auth.rs b/crates/cst-server/src/routes/auth.rs
+index b939bc6..9ae5a3d 100644
+--- a/crates/cst-server/src/routes/auth.rs
++++ b/crates/cst-server/src/routes/auth.rs
+@@ -308,6 +308,40 @@ pub async fn handle_auth_route(
+         return Ok(Some(json_response(StatusCode::OK, &quota, method)));
+     }
+ 
++    // CSTOA 动态验证码登录：学号 + 密码 + 用户自己的 Authenticator 动态码。
++    if pathname == "/api/auth/cstoa/totp" && *method == Method::POST {
++        let body = read_json_body(raw_body, 16 * 1024)?;
++        let Some(obj) = body.as_object() else {
++            return Err(ApiError::new(StatusCode::BAD_REQUEST, "invalid_request", "请求格式无效"));
++        };
++        let get_str = |k: &str, max: usize| -> Option<String> {
++            obj.get(k)
++                .and_then(Value::as_str)
++                .filter(|v| !v.is_empty() && v.len() <= max)
++                .map(str::to_owned)
++        };
++        let id = get_str("id", 64).ok_or_else(|| {
++            ApiError::new(StatusCode::BAD_REQUEST, "invalid_request", "学号或用户名格式无效")
++        })?;
++        let password = get_str("password", 512).ok_or_else(|| {
++            ApiError::new(StatusCode::BAD_REQUEST, "invalid_request", "密码不能为空")
++        })?;
++        let code = get_str("totpCode", 6)
++            .or_else(|| get_str("totp_code", 6))
++            .filter(|v| v.chars().all(|c| c.is_ascii_digit()))
++            .ok_or_else(|| {
++                ApiError::new(StatusCode::BAD_REQUEST, "invalid_request", "动态验证码必须是 6 位数字")
++            })?;
++        let _ = state.host.auth().login_totp(&id, &password, &code).await.map_err(|msg| {
++            ApiError::new(StatusCode::BAD_REQUEST, "totp_login_failed", msg)
++        })?;
++        return Ok(Some(json_response(
++            StatusCode::OK,
++            &json!({ "result": true }),
++            method,
++        )));
++    }
++
+     // Match `/api/auth/<provider>/(oauth|api-key)/(start|status|cancel|respond)`
+     // or `/api/auth/<provider>/(api-key|logout)`
+     if let Some(rest) = pathname.strip_prefix("/api/auth/") {
