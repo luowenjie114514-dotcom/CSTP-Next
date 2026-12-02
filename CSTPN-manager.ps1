@@ -70,7 +70,7 @@ $script:V7Catalog = @(
     @{ Id='V7_NAV';   Name='轮次导航条';                     File='CSTPN-nav-v7.js' },
     @{ Id='V7_TOOLS'; Name='工具调用面板';                   File='CSTPN-tools-v7.js' },
     @{ Id='V7_FIND';  Name='会话内搜索';                     File='CSTPN-find-v7.js' },
-    @{ Id='V7_OTP';   Name='打开 CSTOA 授权页登录（Next）';    File='CSTPN-otp-v7.js' }
+    @{ Id='V7_OTP';   Name='动态码登录（内嵌表单，Next）';    File='CSTPN-otp-v7.js' }
 )
 
 # v0.7 桌面端补丁（替换已编译的 exe；大幅修改，来源 add 分支）
@@ -542,6 +542,7 @@ function Enable-V7Patch([string]$Kit, $item) {
             'CSTPN-nav-v7.js'   = 'WEB_NAV'
             'CSTPN-tools-v7.js' = 'WEB_TOOLS'
             'CSTPN-find-v7.js'  = 'WEB_FIND'
+            'CSTPN-otp-v7.js'   = 'WEB_OTP'
         }[$item.File]
         if ($sub) { $src = Ensure-RemoteFile "$sub/$($item.File)" 'v7' }
     }
