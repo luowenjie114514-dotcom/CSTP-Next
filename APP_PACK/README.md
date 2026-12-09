@@ -17,7 +17,7 @@
 ## 安装
 
 1. 取上游 v0.7.0-alpha.2 源码（`c939609`）。
-2. 应用 `CSTP-Next-apps-v1.patch`（含全部 8 个 APP 插件 + TOTP/UA 修复，19 个文件）。
+2. 应用 `CSTP-Next-apps-v1.patch`（含全部 8 个 APP 插件 + TOTP/UA 修复，20 个文件）。
 3. 按上面命令编译桌面 exe（和可选 server）并覆盖安装。
 4. 启动。若 UAC 弹窗卡住，可设环境变量 `CST_ALLOW_UNELEVATED=1`。
 
@@ -30,15 +30,17 @@
 | APP_NAV | WEB_NAV | 聊天区右侧轮次导航刻度（20/30/44px 三档，hover 提示，点击跳转） | 聊天区右侧（≥2 轮出现） |
 | APP_FIND | WEB_FIND | 会话内查找栏 + 命中高亮 + 上一条/下一条 + n/N | 「在当前会话中查找（Next）」悬浮按钮 |
 | APP_EXP | WEB_EXP | 右键导出此会话；批量条导出按钮；导出按钮改「生成并保存（Next）」 | 侧栏右键 / 批量条 |
-| APP_TOOLS | WEB_TOOLS | 顶栏更多菜单「工具调用（Next）」面板，列出当前会话工具调用 | 收起侧栏→顶栏「…」 |
+| APP_TOOLS | WEB_TOOLS | 会话头「工具调用（Next）」面板，列出当前会话工具调用 | 会话标题栏「…」左边紧挨着 |
 | APP_INP | WEB_INP | 设置→常规：会话 JSON/JSONL 直接导入 `<kit>/data/sessions/` | 设置→常规→从剪贴板导入（Next） |
-| APP_TAG | WEB_TAG | 会话标签（持久化到 `<kit>/data/cstpn-tags.json`）+ 徽章 + 筛选栏 | 侧栏右键「设置标签（Next）」 |
+| APP_TAG | WEB_TAG | 会话标签（持久化到 `<kit>/data/cstpn-tags.json`），侧栏按标签分组折叠 + 筛选栏 | 侧栏右键「设置标签（Next）」 |
 
 ## 与 WEB 版的增强差异
 
 - APP_INP：WEB 版只生成文件让用户手动拖进会话目录；桌面端直接写盘到 `<kit>/data/sessions/`，导入后立即生效。
-- APP_TAG：WEB 版存 localStorage；桌面端存 `<kit>/data/cstpn-tags.json`，跨设备/浏览器更稳。
+- APP_TAG：WEB 版存 localStorage；桌面端存 `<kit>/data/cstpn-tags.json`，跨设备/浏览器更稳。同标签会话在侧栏归入可折叠分组（点击组头收起/展开），不再用行内徽章撑高会话行。
 - APP_SRH：桌面端对纯 ID 查询跳过后端 reconciliation，避免本地命中被后端空结果覆盖。
+- APP_FIND：上一条/下一条用 `rem_euclid` 取模，修复了原写法索引越界导致 UI 线程 panic（表现为窗口卡死）的问题。
+- APP_EXP：新增 JSON 格式导出（直接复制源会话 jsonl 到 `<kit>/data/exports/`，后端原生仅支持 png/html）。
 
 ## 命名与文案规范
 
@@ -48,5 +50,5 @@
 ## 未做 / 已知限制
 
 - APP_EXP 批量导出：原生 ExportView 只支持单会话，当前实现为「提示 + 打开第一个选中会话的导出页」，未做真正多会话合并导出。
-- APP_NAV：轮次数 < 2 时不显示导航条。
+- APP_NAV：轮次数 < 2 时不显示导航条；点击刻度后当前刻度高亮（44px/3px），未点击时跟随最新轮次。
 - 桌面端 GPUI 原生渲染，无 DOM/JS/CSS，网页端那套注入脚本不能直接用。
