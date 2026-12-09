@@ -1178,10 +1178,247 @@ index 11fc7af..7f9a41d 100644
                  div()
                      .relative()
 diff --git a/crates/cst-desktop/src/sessions/export_view.rs b/crates/cst-desktop/src/sessions/export_view.rs
-index 2228281..ef3a4d7 100644
+index 2228281..d88e7f4 100644
 --- a/crates/cst-desktop/src/sessions/export_view.rs
 +++ b/crates/cst-desktop/src/sessions/export_view.rs
-@@ -1167,7 +1167,7 @@ impl Render for ExportView {
+@@ -1,3 +1,4 @@
++use std::path::{Path, PathBuf};
+ use std::rc::Rc;
+ use std::time::Duration;
+ 
+@@ -24,12 +25,13 @@ use crate::theme::{
+ 
+ const SLOT_FMT_PNG: usize = 0;
+ const SLOT_FMT_HTML: usize = 1;
+-const SLOT_THEME_LIGHT: usize = 2;
+-const SLOT_THEME_DARK: usize = 3;
+-const SLOT_CHK_THINK: usize = 4;
+-const SLOT_CHK_TOOLS: usize = 5;
+-const SLOT_BTN_SAVE: usize = 6;
+-const SLOT_BTN_OPEN: usize = 7;
++const SLOT_FMT_JSON: usize = 2;
++const SLOT_THEME_LIGHT: usize = 3;
++const SLOT_THEME_DARK: usize = 4;
++const SLOT_CHK_THINK: usize = 5;
++const SLOT_CHK_TOOLS: usize = 6;
++const SLOT_BTN_SAVE: usize = 7;
++const SLOT_BTN_OPEN: usize = 8;
+ use crate::tools::normal_card::render_normal_tool_card_with_args;
+ use crate::tools::{SpecialToolDispatchProps, render_special_tool_component};
+ use crate::workbench::turn_segments::{
+@@ -40,6 +42,8 @@ use crate::workbench::turn_segments::{
+ pub enum ExportFormatChoice {
+     Png,
+     Html,
++    /// CSTP Next · APP_EXP：JSON 会话文件（直接拷贝原始 jsonl，不经后端渲染）。
++    Json,
+ }
+ 
+ impl ExportFormatChoice {
+@@ -47,6 +51,7 @@ impl ExportFormatChoice {
+         match self {
+             Self::Png => "png",
+             Self::Html => "html",
++            Self::Json => "json",
+         }
+     }
+ 
+@@ -54,6 +59,7 @@ impl ExportFormatChoice {
+         match self {
+             Self::Png => "PNG 长图",
+             Self::Html => "HTML 离线文档",
++            Self::Json => "JSON 会话文件",
+         }
+     }
+ }
+@@ -109,7 +115,7 @@ pub struct ExportView {
+     keyboard_active: bool,
+     focus_idx: usize,
+     last_pointer_pos: Option<Point<Pixels>>,
+-    bounds_tracker: KbdBoundsTracker<8>,
++    bounds_tracker: KbdBoundsTracker<9>,
+ }
+ 
+ impl EventEmitter<ExportViewEvent> for ExportView {}
+@@ -203,6 +209,7 @@ impl ExportView {
+                 match self.format {
+                     ExportFormatChoice::Png => SLOT_FMT_PNG,
+                     ExportFormatChoice::Html => SLOT_FMT_HTML,
++                    ExportFormatChoice::Json => SLOT_FMT_JSON,
+                 },
+                 KbdTone::Neutral,
+                 KbdRailPlacement::BottomCenter,
+@@ -307,15 +314,17 @@ impl ExportView {
+                 self.last_pointer_pos = Some(window.mouse_position());
+                 let is_left = key == "left";
+                 if cur == 0 {
+-                    let next = if is_left {
+-                        ExportFormatChoice::Png
+-                    } else {
+-                        ExportFormatChoice::Html
++                    // CSTP Next · APP_EXP：三态循环 PNG → HTML → JSON → PNG。
++                    let next = match (self.format, is_left) {
++                        (ExportFormatChoice::Png, true) => ExportFormatChoice::Json,
++                        (ExportFormatChoice::Png, false) => ExportFormatChoice::Html,
++                        (ExportFormatChoice::Html, true) => ExportFormatChoice::Png,
++                        (ExportFormatChoice::Html, false) => ExportFormatChoice::Json,
++                        (ExportFormatChoice::Json, true) => ExportFormatChoice::Html,
++                        (ExportFormatChoice::Json, false) => ExportFormatChoice::Png,
+                     };
+-                    if self.format != next {
+-                        self.format = next;
+-                        self.reload_preview(cx);
+-                    }
++                    self.format = next;
++                    self.reload_preview(cx);
+                 } else if cur == 1 {
+                     let next = if is_left {
+                         ExportDocTheme::Light
+@@ -389,6 +398,12 @@ impl ExportView {
+     pub fn reload_preview(&mut self, cx: &mut Context<Self>) {
+         self.preview_task = None;
+         cx.notify();
++        // CSTP Next · APP_EXP：JSON 是本地文件导出，不需要后端预览。
++        if self.format == ExportFormatChoice::Json {
++            self.preview_snapshot = None;
++            self.preview_failed = false;
++            return;
++        }
+         if self.session_id.is_empty() {
+             return;
+         }
+@@ -432,6 +447,69 @@ impl ExportView {
+         }));
+     }
+ 
++    /// CSTP Next · APP_EXP：查找某个 session 对应的原始 jsonl（文件名含 uuid）。
++    fn find_session_jsonl(sessions_dir: &Path, sid: &str) -> Option<PathBuf> {
++        let entries = std::fs::read_dir(sessions_dir).ok()?;
++        for top in entries.flatten() {
++            let path = top.path();
++            if path.is_file() {
++                if let Some(name) = path.file_name().and_then(|n| n.to_str())
++                    && name.contains(sid)
++                    && name.ends_with(".jsonl")
++                {
++                    return Some(path);
++                }
++            } else if path.is_dir() {
++                if let Some(found) = Self::find_session_jsonl(&path, sid) {
++                    return Some(found);
++                }
++            }
++        }
++        None
++    }
++
++    /// CSTP Next · APP_EXP：JSON 导出 = 直接拷贝原始 jsonl 到 data/exports。
++    /// 不经后端渲染（后端只支持 png/html），保留最完整的会话数据。
++    fn export_json_locally(&mut self, cx: &mut Context<Self>) {
++        if self.session_id.is_empty() {
++            cx.emit(ExportViewEvent::ErrorMessage("没有可导出的会话。".to_owned()));
++            return;
++        }
++        let kit_root = self.client.kit_root().to_path_buf();
++        let sid = self.session_id.clone();
++        let sessions_dir = kit_root.join("data").join("sessions");
++        let exports_dir = kit_root.join("data").join("exports");
++        let result: Result<PathBuf, String> = (|| {
++            std::fs::create_dir_all(&exports_dir)
++                .map_err(|e| format!("创建导出目录失败：{e}"))?;
++            let source = Self::find_session_jsonl(&sessions_dir, &sid)
++                .ok_or_else(|| "找不到该会话的原始 jsonl 文件。".to_owned())?;
++            let file_name = source
++                .file_name()
++                .and_then(|n| n.to_str())
++                .unwrap_or("session.jsonl");
++            let dest = exports_dir.join(file_name);
++            std::fs::copy(&source, &dest)
++                .map_err(|e| format!("导出 JSON 失败：{e}"))?;
++            Ok(dest)
++        })();
++        match result {
++            Ok(dest) => {
++                let dir = dest
++                    .parent()
++                    .and_then(|p| p.to_str())
++                    .unwrap_or("")
++                    .to_owned();
++                self.last_completed_export_id = Some(format!("json:{sid}"));
++                self.last_completed_dir = Some(dir);
++                cx.emit(ExportViewEvent::Notice(format!("会话已导出为 JSON（Next）：{}", dest.display())));
++                cx.emit(ExportViewEvent::ExportCompleted);
++            }
++            Err(msg) => cx.emit(ExportViewEvent::ErrorMessage(msg)),
++        }
++        cx.notify();
++    }
++
+     fn start_generate_and_save(&mut self, cx: &mut Context<Self>) {
+         if self.export_task.is_some()
+             || self.open_directory_task.is_some()
+@@ -440,6 +518,12 @@ impl ExportView {
+             return;
+         }
+ 
++        // CSTP Next · APP_EXP：JSON 走本地拷贝，不走后端 export job。
++        if self.format == ExportFormatChoice::Json {
++            self.export_json_locally(cx);
++            return;
++        }
++
+         let client = self.client.clone();
+         let sid = self.session_id.clone();
+         let fmt = self.format.as_str().to_owned();
+@@ -501,6 +585,16 @@ impl ExportView {
+         let Some(id) = self.last_completed_export_id.clone() else {
+             return;
+         };
++        // CSTP Next · APP_EXP：JSON 导出的合成 id 用本地文件管理器打开，不走后端。
++        if let Some(local_dir) = id.strip_prefix("json:") {
++            let _ = local_dir;
++            let dir = self.last_completed_dir.clone().unwrap_or_default();
++            open_local_directory(&dir);
++            if automatic {
++                cx.emit(ExportViewEvent::Notice("导出已完成并在文件管理器中定位。".into()));
++            }
++            return;
++        }
+         let client = self.client.clone();
+         self.open_directory_task = Some(cx.spawn(async move |weak, cx| {
+             let res = client.open_export_directory(id).await;
+@@ -915,6 +1009,7 @@ impl Render for ExportView {
+         let t_open = tracker.clone();
+         let t_png = tracker.clone();
+         let t_html = tracker.clone();
++        let t_json = tracker.clone();
+         let t_light = tracker.clone();
+         let t_dark = tracker.clone();
+         let t_think = tracker.clone();
+@@ -1050,6 +1145,22 @@ impl Render for ExportView {
+                                     this.format = ExportFormatChoice::Html;
+                                     this.reload_preview(cx);
+                                 }),
++                            ))
++                            // CSTP Next · APP_EXP：JSON 会话文件导出按钮。
++                            .child(export_seg_btn(
++                                "export-format-json-btn",
++                                ExportFormatChoice::Json.label(),
++                                self.format == ExportFormatChoice::Json,
++                                &palette,
++                                SLOT_FMT_JSON,
++                                t_json,
++                                cx.listener(|this, _, window, cx| {
++                                    this.focus_idx = 0;
++                                    this.keyboard_active = false;
++                                    this.focus_handle.focus(window, cx);
++                                    this.format = ExportFormatChoice::Json;
++                                    this.reload_preview(cx);
++                                }),
+                             )),
+                     ),
+             )
+@@ -1167,7 +1278,7 @@ impl Render for ExportView {
                                  if self.export_task.is_some() {
                                      "正在生成"
                                  } else {
@@ -1190,7 +1427,7 @@ index 2228281..ef3a4d7 100644
                                  },
                              )
                              .w_full()
-@@ -1189,7 +1189,7 @@ impl Render for ExportView {
+@@ -1189,7 +1300,7 @@ impl Render for ExportView {
                              .child(cjk_inline_label(if self.export_task.is_some() {
                                  "正在生成…"
                              } else {
@@ -1199,6 +1436,50 @@ index 2228281..ef3a4d7 100644
                              }))
                              .on_prepaint(move |bounds, _, _| t_save.set(SLOT_BTN_SAVE, bounds)),
                      )
+@@ -1227,6 +1338,25 @@ impl Render for ExportView {
+     }
+ }
+ 
++/// CSTP Next · APP_EXP：用系统文件管理器打开本地目录（JSON 导出用）。
++fn open_local_directory(dir: &str) {
++    if dir.is_empty() {
++        return;
++    }
++    #[cfg(windows)]
++    {
++        if let Ok(win_dir) = cst_os::windows_directory() {
++            let _ = std::process::Command::new(win_dir.join("explorer.exe"))
++                .arg(dir)
++                .spawn();
++        }
++    }
++    #[cfg(not(windows))]
++    {
++        let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
++    }
++}
++
+ #[allow(clippy::too_many_arguments)]
+ fn export_seg_btn<F>(
+     id: &'static str,
+@@ -1234,7 +1364,7 @@ fn export_seg_btn<F>(
+     active: bool,
+     palette: &DesktopPalette,
+     slot: usize,
+-    tracker: KbdBoundsTracker<8>,
++    tracker: KbdBoundsTracker<9>,
+     on_click: F,
+ ) -> impl IntoElement
+ where
+@@ -1280,7 +1410,7 @@ fn export_check_row<F>(
+     checked: bool,
+     palette: &DesktopPalette,
+     slot: usize,
+-    tracker: KbdBoundsTracker<8>,
++    tracker: KbdBoundsTracker<9>,
+     on_click: F,
+     window: &mut Window,
+     cx: &mut gpui_kit::App,
 diff --git a/crates/cst-desktop/src/settings/general_tab.rs b/crates/cst-desktop/src/settings/general_tab.rs
 index 6cd3323..a813bc3 100644
 --- a/crates/cst-desktop/src/settings/general_tab.rs
@@ -1908,7 +2189,7 @@ index afa2d06..09f3c1c 100644
                  div()
                      .relative()
 diff --git a/crates/cst-desktop/src/shell/mod.rs b/crates/cst-desktop/src/shell/mod.rs
-index fa06cc8..09005ee 100644
+index fa06cc8..5004d79 100644
 --- a/crates/cst-desktop/src/shell/mod.rs
 +++ b/crates/cst-desktop/src/shell/mod.rs
 @@ -3,6 +3,7 @@ pub(crate) mod input_nav;
@@ -1933,7 +2214,7 @@ index fa06cc8..09005ee 100644
  #[derive(Clone)]
  struct TopNoticeAction {
      label: SharedString,
-@@ -205,12 +213,19 @@ pub struct AppShell {
+@@ -205,12 +213,21 @@ pub struct AppShell {
      sidebar_menu_focus: FocusHandle,
      rename_modal: Option<RenameSessionModalState>,
      rename_trap_focus: FocusHandle,
@@ -1941,6 +2222,8 @@ index fa06cc8..09005ee 100644
 +    session_tags: session_tags::SessionTags,
 +    tag_modal: Option<TagSessionModalState>,
 +    tag_trap_focus: FocusHandle,
++    // CSTP Next · APP_TAG：侧栏「最近」列表中被折叠的标签分组。
++    collapsed_tag_groups: BTreeSet<String>,
      recent_drawer_open: bool,
      recent_drawer_prior_focus: Option<FocusHandle>,
      recent_btn_anchor_x: Rc<std::cell::Cell<f32>>,
@@ -1953,13 +2236,14 @@ index fa06cc8..09005ee 100644
      account_menu_open: bool,
      account_menu_prior_focus: Option<FocusHandle>,
      web_switch_confirm: Option<WebSwitchConfirmState>,
-@@ -472,12 +487,17 @@ impl AppShell {
+@@ -472,12 +489,18 @@ impl AppShell {
              sidebar_menu_focus: cx.focus_handle(),
              rename_modal: None,
              rename_trap_focus: cx.focus_handle(),
 +            session_tags: session_tags::SessionTags::new(),
 +            tag_modal: None,
 +            tag_trap_focus: cx.focus_handle(),
++            collapsed_tag_groups: BTreeSet::new(),
              recent_drawer_open: false,
              recent_drawer_prior_focus: None,
              recent_btn_anchor_x: Rc::new(std::cell::Cell::new(134.0)),
@@ -1971,7 +2255,7 @@ index fa06cc8..09005ee 100644
              account_menu_open: false,
              account_menu_prior_focus: None,
              web_switch_confirm: None,
-@@ -732,6 +752,7 @@ impl AppShell {
+@@ -732,6 +755,7 @@ impl AppShell {
                  }
              }
              self.rename_modal = None;
@@ -1979,7 +2263,7 @@ index fa06cc8..09005ee 100644
              self.recent_drawer_open = false;
              self.recent_drawer_prior_focus = None;
              self.topbar_session_more_open = false;
-@@ -951,6 +972,7 @@ impl AppShell {
+@@ -951,6 +975,7 @@ impl AppShell {
              || self.web_switch_confirm.is_some()
              || self.command_palette.is_some()
              || self.rename_modal.is_some()
@@ -1987,7 +2271,7 @@ index fa06cc8..09005ee 100644
              || (self.route == ShellRoute::AllSessions
                  && self.all_sessions_view.read(cx).has_rename_modal())
              || (self.route == ShellRoute::Session
-@@ -992,6 +1014,8 @@ impl AppShell {
+@@ -992,6 +1017,8 @@ impl AppShell {
              keep(&self.missing_key_trap_focus, &self.missing_key_cancel_focus)
          } else if let Some(ref rm) = self.rename_modal {
              keep(&self.rename_trap_focus, &rm.input.read(cx).focus_handle(cx))
@@ -1996,7 +2280,7 @@ index fa06cc8..09005ee 100644
          } else if let Some(ref cp) = self.command_palette {
              cp.read(cx).query_input().read(cx).focus_handle(cx)
          } else {
-@@ -1166,6 +1190,19 @@ impl AppShell {
+@@ -1166,6 +1193,19 @@ impl AppShell {
              .begin_query(trimmed.clone(), local_preview);
          cx.notify();
  
@@ -2016,7 +2300,7 @@ index fa06cc8..09005ee 100644
          let client = self.client.clone();
          self.sidebar_search_debounce_task = Some(cx.spawn(async move |weak, cx| {
              cx.background_executor()
-@@ -2205,6 +2242,23 @@ impl AppShell {
+@@ -2205,6 +2245,23 @@ impl AppShell {
          self.initialize_session_subview(SessionSubView::Tree, sid, from_keyboard, window, cx);
      }
  
@@ -2040,7 +2324,7 @@ index fa06cc8..09005ee 100644
      fn open_session_export(
          &mut self,
          sid: String,
-@@ -2295,6 +2349,50 @@ impl AppShell {
+@@ -2295,6 +2352,50 @@ impl AppShell {
          }
      }
  
@@ -2091,7 +2375,7 @@ index fa06cc8..09005ee 100644
      fn set_sidebar_collapsed(
          &mut self,
          collapsed: bool,
-@@ -2417,6 +2515,13 @@ impl AppShell {
+@@ -2417,6 +2518,13 @@ impl AppShell {
              cx.notify();
              return true;
          }
@@ -2105,7 +2389,17 @@ index fa06cc8..09005ee 100644
          match self.route {
              ShellRoute::Home => {
                  if self.workbench.read(cx).has_modal() {
-@@ -3488,7 +3593,15 @@ impl Render for AppShell {
+@@ -3006,6 +3114,9 @@ impl AppShell {
+                 self.set_route(ShellRoute::Account, cx);
+                 cx.notify();
+             }
++            WorkbenchEvent::OpenToolsPanel => {
++                self.open_tools_panel(window, cx);
++            }
+             WorkbenchEvent::WorkspaceError(msg) => {
+                 self.show_workspace_error(msg.clone(), cx);
+             }
+@@ -3488,7 +3599,15 @@ impl Render for AppShell {
          let scale_factor = window.scale_factor();
          let viewport_size = window.viewport_size();
  
@@ -2122,7 +2416,7 @@ index fa06cc8..09005ee 100644
          self.sidebar_selected_ids
              .retain(|id| sidebar_sessions.iter().any(|session| &session.id == id));
          if self
-@@ -3498,6 +3611,13 @@ impl Render for AppShell {
+@@ -3498,6 +3617,13 @@ impl Render for AppShell {
          {
              self.dismiss_sidebar_menu(window, cx);
          }
@@ -2136,7 +2430,7 @@ index fa06cc8..09005ee 100644
          let web_locked = self.snapshot.channel_mode == ChannelModeDto::WebActive;
          let active_chat =
              self.route == ShellRoute::Session && self.session_subview == SessionSubView::Chat;
-@@ -3517,6 +3637,7 @@ impl Render for AppShell {
+@@ -3517,6 +3643,7 @@ impl Render for AppShell {
              || self.web_switch_confirm.is_some()
              || self.missing_key_modal.is_some()
              || self.rename_modal.is_some()
@@ -2144,17 +2438,18 @@ index fa06cc8..09005ee 100644
              || self.update_dialog.open
              || self.update_dialog.handoff_locked
              || self.command_palette.is_some()
-@@ -4015,6 +4136,9 @@ impl Render for AppShell {
+@@ -4015,6 +4142,10 @@ impl Render for AppShell {
                  let s9 = entity.clone();
                  let s10 = entity.clone();
                  let s11 = entity.clone();
 +                // CSTP Next · APP_TAG
 +                let s_tag = entity.clone();
 +                let s_tag_filter = entity.clone();
++                let s_tag_group = entity.clone();
  
                  let sidebar_el = render_sidebar(
                      self.route,
-@@ -4126,6 +4250,33 @@ impl Render for AppShell {
+@@ -4126,6 +4257,33 @@ impl Render for AppShell {
                                  cx.notify();
                              });
                          }),
@@ -2188,7 +2483,7 @@ index fa06cc8..09005ee 100644
                          on_batch_delete: Rc::new(move |window, cx| {
                              s8.update(cx, |this, cx| {
                                  if !this.sidebar_batch_mode || this.sidebar_selected_ids.is_empty()
-@@ -4157,6 +4308,22 @@ impl Render for AppShell {
+@@ -4157,6 +4315,31 @@ impl Render for AppShell {
                          on_open_settings: Rc::new(move |w, cx| {
                              s11.update(cx, |this, cx| this.toggle_account_menu(true, w, cx));
                          }),
@@ -2202,6 +2497,15 @@ index fa06cc8..09005ee 100644
 +                                cx.notify();
 +                            });
 +                        }),
++                        on_toggle_tag_group: Rc::new(move |tag, _, cx| {
++                            s_tag_group.update(cx, |this, cx| {
++                                if !this.collapsed_tag_groups.remove(&tag) {
++                                    this.collapsed_tag_groups.insert(tag);
++                                }
++                                cx.notify();
++                            });
++                        }),
++                        collapsed_tag_groups: self.collapsed_tag_groups.clone(),
 +                        tag_filter: self.session_tags.filter.clone(),
 +                        tag_all: self.session_tags.all_tags(),
 +                        tags_of: {
@@ -2211,7 +2515,7 @@ index fa06cc8..09005ee 100644
                      },
                  );
  
-@@ -4459,7 +4626,7 @@ impl Render for AppShell {
+@@ -4459,7 +4642,7 @@ impl Render for AppShell {
          );
          let rename_nav = crate::theme::kbd_focus::use_dialog_action_nav(
              "rename-session",
@@ -2220,7 +2524,7 @@ index fa06cc8..09005ee 100644
              1,
              window,
              cx,
-@@ -4807,6 +4974,282 @@ impl Render for AppShell {
+@@ -4807,6 +4990,282 @@ impl Render for AppShell {
              self.last_rename_title = None;
          }
  
@@ -2661,10 +2965,16 @@ index 0000000..4fc8b06
 +    }
 +}
 diff --git a/crates/cst-desktop/src/shell/sidebar.rs b/crates/cst-desktop/src/shell/sidebar.rs
-index 4235c4c..1269ca4 100644
+index 4235c4c..0fe7d04 100644
 --- a/crates/cst-desktop/src/shell/sidebar.rs
 +++ b/crates/cst-desktop/src/shell/sidebar.rs
-@@ -59,7 +59,14 @@ pub struct SidebarCallbacks {
+@@ -1,4 +1,4 @@
+-use std::collections::BTreeSet;
++use std::collections::{BTreeMap, BTreeSet};
+ use std::rc::Rc;
+ 
+ use cst_client::{ContentSearchMatchDto, SessionSummary, TitleSearchMatchDto};
+@@ -59,7 +59,17 @@ pub struct SidebarCallbacks {
      pub on_expand_search_contents: SidebarActionFn,
      pub on_open_session_menu: SidebarSessionMenuFn,
      pub on_toggle_select_all: SidebarActionFn,
@@ -2676,10 +2986,13 @@ index 4235c4c..1269ca4 100644
 +    pub tag_filter: Option<String>,
 +    pub tag_all: Vec<String>,
 +    pub tags_of: Rc<dyn Fn(&str) -> Vec<String>>,
++    // CSTP Next · APP_TAG：按标签分组折叠。
++    pub on_toggle_tag_group: Rc<dyn Fn(String, &mut Window, &mut App)>,
++    pub collapsed_tag_groups: BTreeSet<String>,
      pub on_toggle_session_checked: SidebarSessionFn,
      pub on_toggle_account_menu: SidebarActionFn,
      pub on_open_settings: SidebarActionFn,
-@@ -80,7 +87,7 @@ pub fn filter_recent_sidebar_sessions(
+@@ -80,7 +90,7 @@ pub fn filter_recent_sidebar_sessions(
              } else {
                  s.title.as_str()
              };
@@ -2688,16 +3001,77 @@ index 4235c4c..1269ca4 100644
          });
      }
      if sorted.len() > MAX_RECENT_SIDEBAR_SESSIONS {
-@@ -115,6 +122,8 @@ pub fn render_sidebar(
+@@ -115,6 +125,20 @@ pub fn render_sidebar(
      let recent = filter_recent_sidebar_sessions(sessions, "");
      let has_search_query = !search_query.trim().is_empty();
      let row_height = px(36.0);
 +    // CSTP Next · APP_TAG：会话行标签徽章读取器（在循环前取出，cb 后面会被消费）。
 +    let row_tags_of = Rc::clone(&cb.tags_of);
++    // CSTP Next · APP_TAG：按标签分组折叠所需状态（cb 后面会被消费）。
++    let tag_groups_collapsed = cb.collapsed_tag_groups.clone();
++    let on_toggle_tag_group = Rc::clone(&cb.on_toggle_tag_group);
++    // 已渲染过分组头的标签（分组头只在第一条同标签会话前出现）。
++    let mut seen_group_tags: BTreeSet<String> = BTreeSet::new();
++    // 预统计每个标签的会话数量，供分组头显示。
++    let mut tag_counts: BTreeMap<String, usize> = BTreeMap::new();
++    for sess in &recent {
++        if let Some(tag) = row_tags_of(sess.id.as_str()).first() {
++            *tag_counts.entry(tag.clone()).or_insert(0) += 1;
++        }
++    }
  
      let mut recent_list = div()
          .id("sidebar-recent-scroll")
-@@ -185,6 +194,8 @@ pub fn render_sidebar(
+@@ -144,6 +168,48 @@ pub fn render_sidebar(
+             search_query.trim().to_lowercase()
+         ));
+         for (index, sess) in recent.iter().enumerate() {
++            // CSTP Next · APP_TAG：按标签分组折叠——用会话第一个标签作分组键；
++            // 首次遇到该标签渲染「独立小字标签」分组头，折叠时其下会话不渲染。
++            let group_tag = row_tags_of(sess.id.as_str()).first().cloned();
++            if let Some(ref tag) = group_tag {
++                if seen_group_tags.insert(tag.clone()) {
++                    let collapsed = tag_groups_collapsed.contains(tag);
++                    let gid = SharedString::from(format!("sidebar-tag-group-{tag}"));
++                    let t_hdr = tag.clone();
++                    let on_tog = Rc::clone(&on_toggle_tag_group);
++                    let count = tag_counts.get(tag).copied().unwrap_or(0);
++                    recent_list = recent_list.child(
++                        apply_scale(div(), scale::CAPTION)
++                            .id(gid.clone())
++                            .test_support()
++                            .a11y_button(
++                                gid,
++                                SharedString::from(format!("标签分组：{tag}（Next）")),
++                            )
++                            .px(space::MD)
++                            .py(space::MICRO)
++                            .flex()
++                            .items_center()
++                            .gap(space::XS)
++                            .text_color(palette.accent_ink)
++                            .hover(|s| s.bg(palette.bg_item_hover))
++                            .on_click(move |_, w, cx| on_tog(t_hdr.clone(), w, cx))
++                            .child(
++                                Icon::new(if collapsed {
++                                    IconName::ChevronRight
++                                } else {
++                                    IconName::ChevronDown
++                                })
++                                .size(px(12.0)),
++                            )
++                            .child(cjk_inline_label(format!("{tag} · {count}"))),
++                    );
++                }
++                if tag_groups_collapsed.contains(tag) {
++                    continue;
++                }
++            }
++
+             let sid = sess.id.clone();
+             let is_active =
+                 matches!(route, ShellRoute::Session) && active_session_id == Some(sid.as_str());
+@@ -185,6 +251,8 @@ pub fn render_sidebar(
              let sid_rclick = sid.clone();
              let sid_menu = sid.clone();
              let row_group = SharedString::from(format!("sidebar-row-grp-{sid}"));
@@ -2706,7 +3080,7 @@ index 4235c4c..1269ca4 100644
  
              let row_a11y_id = SharedString::from(format!("sidebar-session-row-{sid}"));
              let flip_y = motion::flip_row_offset_y(
-@@ -220,7 +231,12 @@ pub fn render_sidebar(
+@@ -220,7 +288,12 @@ pub fn render_sidebar(
                      } else {
                          (on_select)(sid_click.clone(), window, cx);
                      }
@@ -2720,39 +3094,15 @@ index 4235c4c..1269ca4 100644
  
              let slot_w = transition(
                  SharedString::from(format!("sb-shift-{sid}")),
-@@ -292,14 +308,37 @@ pub fn render_sidebar(
+@@ -292,14 +365,13 @@ pub fn render_sidebar(
              let focus = window.use_keyed_state(menu_btn_id.clone(), cx, |_, cx| {
                  cx.focus_handle().tab_stop(true)
              });
-+            // CSTP Next · APP_TAG：会话行标签徽章（最多 3 个 + 省略数）。
-+            let row_tags = row_tags_of(sid.as_str());
-+            let mut title_col = div().flex_1().min_w_0().flex().flex_col().gap(space::MICRO);
-+            title_col = title_col.child(
++            // CSTP Next · APP_TAG：按标签分组后会话行不再显示徽章行，避免纵向占地变大；
++            // 有标签的会话归属于其分组头下方，无标签会话照常单行显示。
++            let title_col = div().flex_1().min_w_0().child(
 +                div().truncate().child(cjk_inline_label(title_text)),
 +            );
-+            if !row_tags.is_empty() {
-+                let shown = row_tags.iter().take(3).cloned().collect::<Vec<_>>();
-+                let extra = row_tags.len().saturating_sub(shown.len());
-+                let mut badge_row = div().flex().items_center().gap(space::XS);
-+                for tag in shown {
-+                    badge_row = badge_row.child(
-+                        apply_scale(div(), scale::CAPTION)
-+                            .px(space::XS)
-+                            .rounded(radius::CONTROL)
-+                            .bg(palette.bg_elevated)
-+                            .text_color(palette.accent_ink)
-+                            .child(cjk_inline_label(tag)),
-+                    );
-+                }
-+                if extra > 0 {
-+                    badge_row = badge_row.child(
-+                        apply_scale(div(), scale::CAPTION)
-+                            .text_color(palette.text_muted)
-+                            .child(cjk_inline_label(format!("+{extra}"))),
-+                    );
-+                }
-+                title_col = title_col.child(badge_row);
-+            }
              row = row
 -                .child(
 -                    div()
@@ -2765,7 +3115,7 @@ index 4235c4c..1269ca4 100644
                  .child(
                      div()
                          .id(menu_btn_id.clone())
-@@ -344,8 +383,13 @@ pub fn render_sidebar(
+@@ -344,8 +416,13 @@ pub fn render_sidebar(
      let on_dash = Rc::clone(&cb.on_open_dashboard);
      let on_sel_all = Rc::clone(&cb.on_toggle_select_all);
      let on_del = Rc::clone(&cb.on_batch_delete);
@@ -2779,7 +3129,7 @@ index 4235c4c..1269ca4 100644
      let search_focus_ent = search_input.clone();
  
      let search_trailing = has_search_query.then(|| {
-@@ -686,6 +730,50 @@ pub fn render_sidebar(
+@@ -686,6 +763,50 @@ pub fn render_sidebar(
                                          move |w, cx| (on_all)(w, cx),
                                      )),
                              )
@@ -2830,7 +3180,7 @@ index 4235c4c..1269ca4 100644
                              // 2c. Recent sessions group `CzUNm` (`28px` header + `8px` gap + scrollable list)
                              .child(
                                  div()
-@@ -737,6 +825,29 @@ pub fn render_sidebar(
+@@ -737,6 +858,29 @@ pub fn render_sidebar(
                                                              has_checked_items.then_some(()),
                                                              |d, ()| {
                                                                  d.child(
@@ -2861,7 +3211,7 @@ index 4235c4c..1269ca4 100644
                                                                          .id("sidebar-batch-delete-btn")
                                                                          .test_support()
 diff --git a/crates/cst-desktop/src/workbench/message_list.rs b/crates/cst-desktop/src/workbench/message_list.rs
-index 7c45e19..2c1eee0 100644
+index 7c45e19..96ade7c 100644
 --- a/crates/cst-desktop/src/workbench/message_list.rs
 +++ b/crates/cst-desktop/src/workbench/message_list.rs
 @@ -18,7 +18,7 @@ use gpui::{
@@ -2869,7 +3219,7 @@ index 7c45e19..2c1eee0 100644
  use gpui_kit::assets::IconName;
  use gpui_kit::base::text::TextViewStyle;
 -use gpui_kit::component::input::{Enter, Textarea, TextareaState};
-+use gpui_kit::component::input::{Enter, Input, InputState, Textarea, TextareaState};
++use gpui_kit::component::input::{Enter, Input, InputEvent, InputState, Textarea, TextareaState};
  use gpui_kit::component::{Icon, Sizable as _};
  use gpui_kit::{
      App, AppContext as _, ClipboardItem, Context, Entity, EventEmitter, Focusable as _,
@@ -2894,23 +3244,26 @@ index 7c45e19..2c1eee0 100644
  struct InlineBubbleEdit {
      session_id: String,
      turn_key: String,
-@@ -530,6 +544,7 @@ pub struct MessageListView {
+@@ -530,6 +544,9 @@ pub struct MessageListView {
      inline_edit: Option<InlineBubbleEdit>,
      locate_highlight: Option<LocateHighlightState>,
      locate_clear_task: Option<Task<()>>,
 +    in_session_find: Option<InSessionFindState>,
++    /// CSTP Next · APP_NAV：用户点击刻度后锁定的"当前轮次"，None 时跟随时用 live_turn_idx。
++    nav_selected_turn: Option<usize>,
      live_elapsed_timer_task: Option<Task<()>>,
  }
  
-@@ -572,6 +587,7 @@ impl MessageListView {
+@@ -572,6 +589,8 @@ impl MessageListView {
              inline_edit: None,
              locate_highlight: None,
              locate_clear_task: None,
 +            in_session_find: None,
++            nav_selected_turn: None,
              live_elapsed_timer_task: None,
          }
      }
-@@ -600,6 +616,78 @@ impl MessageListView {
+@@ -600,6 +619,81 @@ impl MessageListView {
          self.locate_highlight.as_ref().map(|h| h.entry_id.as_str())
      }
  
@@ -2921,7 +3274,12 @@ index 7c45e19..2c1eee0 100644
 +            return;
 +        }
 +        let input = cx.new(|cx| InputState::new(window, cx).placeholder("在当前会话中查找"));
-+        let sub = cx.observe(&input, move |_, _, cx| cx.notify());
++        // CSTP Next · APP_FIND：只在文本真正变化时重算，避免 observe 对焦点/光标 notify 造成无限刷新卡死。
++        let sub = cx.subscribe(&input, move |_, _, event: &InputEvent, cx| {
++            if matches!(event, InputEvent::Change) {
++                cx.notify();
++            }
++        });
 +        input.update(cx, |st, cx| st.focus(window, cx));
 +        self.in_session_find = Some(InSessionFindState {
 +            input,
@@ -2971,14 +3329,12 @@ index 7c45e19..2c1eee0 100644
 +    }
 +
 +    fn jump_in_session_find(&mut self, delta: isize, cx: &mut Context<Self>) {
-+        let Some(ref finder) = self.in_session_find else {
-+            return;
-+        };
-+        if finder.hits.is_empty() {
-+            return;
-+        }
++        let Some(ref finder) = self.in_session_find else { return; };
++        if finder.hits.is_empty() { return; }
 +        let total = finder.hits.len();
-+        let next = ((finder.active as isize + delta) % total as isize + total as isize) as usize;
++        // rem_euclid 直接给出非负余数；旧写法 (x % total + total) 少了第二次取模，
++        // 结果落在 total..2*total-1，索引 hits 越界 panic 在 UI 线程，表现为窗口卡死。
++        let next = (finder.active as isize + delta).rem_euclid(total as isize) as usize;
 +        let hit = finder.hits[next].clone();
 +        let query = finder.query.clone();
 +        let sid = self.session_id.clone().unwrap_or_default();
@@ -2989,15 +3345,16 @@ index 7c45e19..2c1eee0 100644
      pub fn dismiss_inline_edit(&mut self, cx: &mut Context<Self>) -> bool {
          if self.inline_edit.take().is_some() {
              cx.notify();
-@@ -648,6 +736,7 @@ impl MessageListView {
+@@ -648,6 +742,8 @@ impl MessageListView {
          if !keep_locate {
              self.locate_highlight = None;
              self.locate_clear_task = None;
 +            self.in_session_find = None;
++            self.nav_selected_turn = None;
          }
          self.auto_follow_bottom = !keep_locate;
          self.visible_turn_limit = DEFAULT_VISIBLE_TURN_WINDOW;
-@@ -3652,6 +3741,14 @@ impl Render for MessageListView {
+@@ -3652,6 +3748,14 @@ impl Render for MessageListView {
  
          // Cache prepared turns (grouping + split_turn + segments) across animation frames AND
          // incremental streaming deltas so 60-120fps frames skip cloning and reparsing history.
@@ -3012,7 +3369,63 @@ index 7c45e19..2c1eee0 100644
          let prepared = prepare_session_turns(
              &mut self.grouped_turn_cache,
              &mut self.next_messages_generation,
-@@ -4035,6 +4132,132 @@ impl Render for MessageListView {
+@@ -3762,6 +3866,32 @@ impl Render for MessageListView {
+             }));
+         }
+ 
++        // CSTP Next · APP_FIND：把所有命中字段都高亮（当前命中 alpha=1，其余 alpha=0.45），
++        // 不随 locate 的 1.3s 淡出计时消失——find 栏打开期间持续高亮。
++        let mut find_hit_by_turn: Vec<(usize, String, String, f32)> = Vec::new();
++        if let Some(ref finder) = self.in_session_find
++            && !finder.query.trim().is_empty()
++        {
++            for hit in &finder.hits {
++                if let Some(target) = find_locate_target(&session, turns, &hit.entry_id) {
++                    let alpha = if active_locate
++                        .as_ref()
++                        .is_some_and(|(_, eid, _, _)| eid == &hit.entry_id)
++                    {
++                        1.0
++                    } else {
++                        0.45
++                    };
++                    find_hit_by_turn.push((
++                        target.turn_idx,
++                        hit.entry_id.clone(),
++                        finder.query.clone(),
++                        alpha,
++                    ));
++                }
++            }
++        }
++
+         let live_turn_idx = active_prepared_turn_index(turns, session.running);
+         if live_turn_idx.is_some() {
+             if self.live_elapsed_timer_task.is_none() {
+@@ -3906,10 +4036,18 @@ impl Render for MessageListView {
+ 
+         for (idx, prepared_turn) in turns.iter().enumerate().skip(window_start) {
+             let is_live = live_turn_idx == Some(idx);
+-            let turn_locate = active_locate
+-                .as_ref()
+-                .filter(|(t_idx, _, _, _)| *t_idx == idx)
+-                .map(|(_, eid, q, alpha)| (eid.as_str(), q.as_str(), *alpha));
++            // CSTP Next · APP_FIND：优先用 find 命中集（持续高亮），否则回退到 locate 高亮。
++            let find_hit = find_hit_by_turn
++                .iter()
++                .find(|(t_idx, _, _, _)| *t_idx == idx);
++            let turn_locate = if let Some((_, eid, q, alpha)) = find_hit {
++                Some((eid.as_str(), q.as_str(), *alpha))
++            } else {
++                active_locate
++                    .as_ref()
++                    .filter(|(t_idx, _, _, _)| *t_idx == idx)
++                    .map(|(_, eid, q, alpha)| (eid.as_str(), q.as_str(), *alpha))
++            };
+             let turn_el = self.render_turn_view(
+                 &session,
+                 idx,
+@@ -4035,6 +4173,132 @@ impl Render for MessageListView {
              outer = outer.child(layer);
          }
  
@@ -3145,7 +3558,7 @@ index 7c45e19..2c1eee0 100644
          let scroll_btn_progress = motion::surface_presence(
              "scroll-to-bottom-presence",
              show_scroll_bottom_btn,
-@@ -4101,6 +4324,106 @@ impl Render for MessageListView {
+@@ -4101,6 +4365,111 @@ impl Render for MessageListView {
              );
          }
  
@@ -3154,6 +3567,10 @@ index 7c45e19..2c1eee0 100644
 +        if turns.len() >= 2 {
 +            let total = turns.len();
 +            let gap = (280.0 / total as f32).clamp(6.0, 14.0);
++            // CSTP Next · APP_NAV：当前刻度 = 用户点击锁定的轮次；未点击时跟随 live_turn_idx。
++            let nav_current = self
++                .nav_selected_turn
++                .unwrap_or_else(|| live_turn_idx.unwrap_or(total - 1));
 +            let mut nav = div()
 +                .id("turn-nav-rail")
 +                .test_support()
@@ -3177,10 +3594,10 @@ index 7c45e19..2c1eee0 100644
 +                        .bg(palette.border_subtle),
 +                );
 +            for (idx, prepared) in turns.iter().enumerate() {
-+                let from_end = total - 1 - idx;
-+                let (tick_w, tick_h, tick_color) = if from_end == 0 {
++                let is_current = idx == nav_current;
++                let (tick_w, tick_h, tick_color) = if is_current {
 +                    (44.0, 3.0, palette.accent_ink)
-+                } else if from_end < 4 {
++                } else if idx + 4 > nav_current && idx < nav_current {
 +                    (30.0, 2.0, palette.text_secondary)
 +                } else {
 +                    (20.0, 2.0, palette.text_muted)
@@ -3224,6 +3641,7 @@ index 7c45e19..2c1eee0 100644
 +                        .on_click(move |_, _, cx| {
 +                            nav_ent.update(cx, |this, cx| {
 +                                this.auto_follow_bottom = false;
++                                this.nav_selected_turn = Some(idx);
 +                                let start = this.visible_turn_limit.min(total);
 +                                let ws = total - start;
 +                                if idx >= ws {
@@ -3252,6 +3670,156 @@ index 7c45e19..2c1eee0 100644
          outer.into_any_element()
      }
  }
+diff --git a/crates/cst-desktop/src/workbench/mod.rs b/crates/cst-desktop/src/workbench/mod.rs
+index 5453bd6..71c891c 100644
+--- a/crates/cst-desktop/src/workbench/mod.rs
++++ b/crates/cst-desktop/src/workbench/mod.rs
+@@ -26,6 +26,7 @@ use crate::background::{
+     FrostedGlassSpec, SkyPreset, render_frosted_surface, render_sky_background_rounded,
+ };
+ use crate::theme::kbd_focus::{KbdTone, use_dialog_action_nav};
++use crate::theme::motion::DesktopTooltipExt as _;
+ use crate::theme::{
+     DesktopThemeGlobal, apply_scale, cjk_inline_label, height, layout, motion, radius, scale, space,
+ };
+@@ -45,6 +46,8 @@ pub enum WorkbenchEvent {
+         from_keyboard: bool,
+     },
+     OpenAccountPage,
++    /// CSTP Next · APP_TOOLS：会话头「工具调用（Next）」按钮请求打开工具面板。
++    OpenToolsPanel,
+     WorkspaceError(String),
+     TopNotice(String),
+ }
+@@ -638,6 +641,7 @@ impl Render for WorkbenchView {
+                 .unwrap_or_else(|| "当前对话".to_owned());
+ 
+             let ent_more = entity.clone();
++            let ent_tools = entity.clone();
+             let (title_op, title_dy) = self.title_reveal.sample(window, cx);
+             let (hdr_op, hdr_dy, msg_op, msg_dy, cmp_op, cmp_dy) = match self.chat_enter {
+                 Some(sample) => (
+@@ -692,46 +696,85 @@ impl Render for WorkbenchView {
+                                 .child(cjk_inline_label(session_title.replace(['\r', '\n'], " "))),
+                         ),
+                 )
++                // CSTP Next · APP_TOOLS：工具按钮与「更多（三个点）」放进同一容器，
++                // 避免 session_header 的 justify_between 把两个图标分散到两端。
+                 .child(
+                     div()
+-                        .id("session-header-more-btn")
+-                        .test_support()
+-                        .a11y_toggle_button(
+-                            "session-header-more-btn",
+-                            "会话更多操作",
+-                            self.header_menu_open,
+-                        )
+-                        .track_focus(&self.header_more_focus)
+-                        .tab_index(0)
+-                        .w(height::COMPACT)
+-                        .h(height::COMPACT)
+-                        .flex_shrink_0()
+-                        .rounded(radius::CONTROL)
+-                        .bg(if self.header_menu_open {
+-                            palette.bg_item_active
+-                        } else {
+-                            gpui_kit::transparent_black()
+-                        })
+                         .flex()
+                         .items_center()
+-                        .justify_center()
+-                        .hover(|s| s.bg(palette.bg_item_hover))
+-                        .capture_any_mouse_down(crate::shell::keep_popover_open_on_mouse_down)
+-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+-                        .on_click(move |_, w, cx| {
+-                            ent_more.update(cx, |this, cx| {
+-                                this.header_menu_open = !this.header_menu_open;
+-                                if this.header_menu_open {
+-                                    this.header_menu_prior_focus = w.focused(cx);
+-                                    this.header_more_focus.focus(w, cx);
+-                                }
+-                                cx.notify();
+-                            });
+-                        })
++                        .gap(space::XS)
++                        // CSTP Next · APP_TOOLS：紧挨「更多」左侧的工具按钮。
+                         .child(
+-                            Icon::new(IconName::EllipsisVertical)
+-                                .size(px(16.0))
+-                                .text_color(palette.text_secondary),
++                            div()
++                                .id("session-header-tools-btn")
++                                .test_support()
++                                .a11y_button("session-header-tools-btn", "工具调用（Next）")
++                                .desktop_tooltip("session-header-tools-tip", "工具调用（Next）")
++                                .tab_index(0)
++                                .w(height::COMPACT)
++                                .h(height::COMPACT)
++                                .flex_shrink_0()
++                                .rounded(radius::CONTROL)
++                                .flex()
++                                .items_center()
++                                .justify_center()
++                                .hover(|s| s.bg(palette.bg_item_hover))
++                                .on_click(move |_, _, cx| {
++                                    ent_tools.update(cx, |_this, cx| {
++                                        cx.emit(WorkbenchEvent::OpenToolsPanel);
++                                    });
++                                })
++                                .child(
++                                    Icon::new(IconName::Wrench)
++                                        .size(px(16.0))
++                                        .text_color(palette.text_secondary),
++                                ),
++                        )
++                        .child(
++                            div()
++                                .id("session-header-more-btn")
++                                .test_support()
++                                .a11y_toggle_button(
++                                    "session-header-more-btn",
++                                    "会话更多操作",
++                                    self.header_menu_open,
++                                )
++                                .track_focus(&self.header_more_focus)
++                                .tab_index(0)
++                                .w(height::COMPACT)
++                                .h(height::COMPACT)
++                                .flex_shrink_0()
++                                .rounded(radius::CONTROL)
++                                .bg(if self.header_menu_open {
++                                    palette.bg_item_active
++                                } else {
++                                    gpui_kit::transparent_black()
++                                })
++                                .flex()
++                                .items_center()
++                                .justify_center()
++                                .hover(|s| s.bg(palette.bg_item_hover))
++                                .capture_any_mouse_down(
++                                    crate::shell::keep_popover_open_on_mouse_down,
++                                )
++                                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
++                                    cx.stop_propagation()
++                                })
++                                .on_click(move |_, w, cx| {
++                                    ent_more.update(cx, |this, cx| {
++                                        this.header_menu_open = !this.header_menu_open;
++                                        if this.header_menu_open {
++                                            this.header_menu_prior_focus = w.focused(cx);
++                                            this.header_more_focus.focus(w, cx);
++                                        }
++                                        cx.notify();
++                                    });
++                                })
++                                .child(
++                                    Icon::new(IconName::EllipsisVertical)
++                                        .size(px(16.0))
++                                        .text_color(palette.text_secondary),
++                                ),
+                         ),
+                 );
+ 
 diff --git a/crates/cst-kit/src/auth/mod.rs b/crates/cst-kit/src/auth/mod.rs
 index c43a146..e2a6553 100644
 --- a/crates/cst-kit/src/auth/mod.rs
